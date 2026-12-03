@@ -192,40 +192,40 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:grid lg:grid-cols-12 dark:border-[#24385c] dark:bg-[#122443]">
-        {/* Brand Side Panel */}
+    <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 lg:px-8">
+      <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-sm lg:grid lg:grid-cols-12 dark:border-[#24385C] dark:bg-[#122443]">
+        {/* Navy Brand Side Panel */}
         <div className="flex flex-col justify-between bg-[#102544] p-7 text-white lg:col-span-5 lg:p-10">
           <div>
             <div className="flex items-center gap-3">
               <img
                 src={LOGO_URL}
                 alt={t.brand.logoAlt}
-                className="h-12 w-12 rounded-full object-cover"
+                className="h-12 w-12 rounded-xl border border-[#FACC15]/40 bg-white object-cover"
                 referrerPolicy="no-referrer"
               />
               <div>
                 <div className="font-display text-lg font-extrabold">{t.brand.name}</div>
-                <div className="text-xs text-[#facc15]">{t.brand.tagline}</div>
+                <div className="text-xs font-semibold text-[#FACC15]">{t.brand.tagline}</div>
               </div>
             </div>
 
-            <h1 className="mt-8 font-display text-2xl font-extrabold leading-tight">
+            <h1 className="mt-8 font-display text-2xl font-extrabold leading-tight tracking-tight">
               {t.account.sideTitle}
             </h1>
-            <p className="mt-2 text-sm text-[#c7d3e6]">{t.account.sideSub}</p>
+            <p className="mt-2 text-sm text-[#CBD5E1]">{t.account.sideSub}</p>
 
-            <ul className="mt-6 space-y-3 text-sm text-slate-200">
+            <ul className="mt-6 space-y-3 text-sm text-[#E2E8F0]">
               {t.account.sideBullets.map((line) => (
                 <li key={line} className="flex items-start gap-2.5">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#facc15]" />
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#FACC15]" />
                   <span>{line}</span>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="mt-8 rounded-xl bg-[#16294b] p-3.5 text-xs text-[#c7d3e6]">
+          <div className="mt-8 rounded-xl border border-[#24385C] bg-[#0B1730] p-3.5 text-xs text-[#CBD5E1]">
             Secured with Firebase Authentication &amp; Cloud Firestore.
           </div>
         </div>
@@ -237,21 +237,21 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
           ) : !firebaseUser ? (
             <div className="space-y-5 py-2">
               <div>
-                <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+                <h2 className="font-display text-2xl font-bold text-[#102544] dark:text-white">
                   {authMode === 'register'
                     ? 'Create your free account'
                     : authMode === 'reset'
                       ? 'Reset your password'
                       : t.account.welcomeBack}
                 </h2>
-                <p className="mt-1 text-sm text-slate-600 dark:text-[#9fb0c8]">
+                <p className="mt-1 text-sm text-[#64748B] dark:text-[#9FB0C8]">
                   Sign in with Google or your email to sync mock tests, saved PDFs, typing speed, and study planner across devices.
                 </p>
               </div>
 
               {inAppBrowser && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900 sm:text-sm dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <div className="flex items-start gap-2.5 rounded-xl border border-[#FACC15] bg-[#FEF9C3]/60 px-4 py-3 text-xs font-medium text-[#102544] sm:text-sm dark:border-[#FACC15]/40 dark:bg-[#16294B] dark:text-[#FEF08A]">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#EAB308]" />
                   <span>
                     Open this page in Chrome or Safari to use Google login, or log in with email.
                   </span>
@@ -259,14 +259,14 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
               )}
 
               {errorMsg && (
-                <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+                <div className="flex items-start gap-2 rounded-xl border border-[#E5484D]/40 bg-red-50 px-4 py-3 text-sm font-medium text-[#E5484D] dark:bg-red-950/30 dark:text-red-300">
                   <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{errorMsg}</span>
                 </div>
               )}
 
               {infoMsg && (
-                <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">
+                <div className="flex items-start gap-2 rounded-xl border border-[#16A36A]/40 bg-emerald-50 px-4 py-3 text-sm font-medium text-[#16A36A] dark:bg-emerald-950/30 dark:text-emerald-300">
                   <Check className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{infoMsg}</span>
                 </div>
@@ -276,29 +276,29 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
                 type="button"
                 disabled={googleBusy || busy}
                 onClick={handleGoogleSignIn}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 text-sm font-bold text-[#102544] transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-[#24385c] dark:bg-[#16294b] dark:text-white dark:hover:bg-[#1b3a6b]"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#EDF2FA] px-5 text-sm font-bold text-[#102544] transition-colors hover:bg-[#E2E8F0] disabled:opacity-60 dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:hover:bg-[#16294B]"
               >
                 <LogIn className="h-4 w-4" />
                 <span>{googleBusy ? 'Signing in…' : 'Continue with Google'}</span>
               </button>
 
               <div className="relative flex items-center py-1">
-                <div className="flex-grow border-t border-slate-200 dark:border-[#24385c]" />
-                <span className="mx-3 shrink-0 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-[#9fb0c8]">
+                <div className="flex-grow border-t border-[#E2E8F0] dark:border-[#24385C]" />
+                <span className="mx-3 shrink-0 text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#9FB0C8]">
                   Or with email
                 </span>
-                <div className="flex-grow border-t border-slate-200 dark:border-[#24385c]" />
+                <div className="flex-grow border-t border-[#E2E8F0] dark:border-[#24385C]" />
               </div>
 
               {/* Auth Mode Tabs */}
-              <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-[#0b1730]">
+              <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#EDF2FA] p-1 dark:bg-[#0B1730]">
                 <button
                   type="button"
                   onClick={() => switchAuthMode('login')}
                   className={`rounded-lg py-2 text-xs font-bold transition-colors sm:text-sm ${
                     authMode === 'login'
-                      ? 'bg-white text-[#102544] shadow-xs dark:bg-[#16294b] dark:text-[#facc15]'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-[#9fb0c8] dark:hover:text-white'
+                      ? 'bg-[#102544] text-white shadow-xs dark:bg-[#FACC15] dark:text-[#102544]'
+                      : 'text-[#64748B] hover:text-[#102544] dark:text-[#9FB0C8] dark:hover:text-white'
                   }`}
                 >
                   Login
@@ -308,8 +308,8 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
                   onClick={() => switchAuthMode('register')}
                   className={`rounded-lg py-2 text-xs font-bold transition-colors sm:text-sm ${
                     authMode === 'register'
-                      ? 'bg-white text-[#102544] shadow-xs dark:bg-[#16294b] dark:text-[#facc15]'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-[#9fb0c8] dark:hover:text-white'
+                      ? 'bg-[#102544] text-white shadow-xs dark:bg-[#FACC15] dark:text-[#102544]'
+                      : 'text-[#64748B] hover:text-[#102544] dark:text-[#9FB0C8] dark:hover:text-white'
                   }`}
                 >
                   Register
@@ -319,8 +319,8 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
                   onClick={() => switchAuthMode('reset')}
                   className={`rounded-lg py-2 text-xs font-bold transition-colors sm:text-sm ${
                     authMode === 'reset'
-                      ? 'bg-white text-[#102544] shadow-xs dark:bg-[#16294b] dark:text-[#facc15]'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-[#9fb0c8] dark:hover:text-white'
+                      ? 'bg-[#102544] text-white shadow-xs dark:bg-[#FACC15] dark:text-[#102544]'
+                      : 'text-[#64748B] hover:text-[#102544] dark:text-[#9FB0C8] dark:hover:text-white'
                   }`}
                 >
                   Forgot
@@ -330,7 +330,7 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
               <form onSubmit={handleEmailAuthSubmit} noValidate className="space-y-3.5">
                 {authMode === 'register' && (
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    <label className="mb-1 block text-xs font-semibold text-[#172033] dark:text-[#CBD5E1]">
                       Full Name
                     </label>
                     <input
@@ -339,13 +339,13 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="e.g. Ananya Roy"
                       autoComplete="name"
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-[#24385c] dark:bg-[#16294b] dark:text-white"
+                      className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] px-3 text-sm text-[#172033] focus:border-[#102544] focus:outline-none dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:focus:border-[#FACC15]"
                     />
                   </div>
                 )}
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <label className="mb-1 block text-xs font-semibold text-[#172033] dark:text-[#CBD5E1]">
                     Email Address
                   </label>
                   <input
@@ -354,21 +354,21 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
                     onChange={(e) => setEmailInput(e.target.value)}
                     placeholder="you@example.com"
                     autoComplete="email"
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-[#24385c] dark:bg-[#16294b] dark:text-white"
+                    className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] px-3 text-sm text-[#172033] focus:border-[#102544] focus:outline-none dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:focus:border-[#FACC15]"
                   />
                 </div>
 
                 {authMode !== 'reset' && (
                   <div>
                     <div className="mb-1 flex items-center justify-between">
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      <label className="block text-xs font-semibold text-[#172033] dark:text-[#CBD5E1]">
                         Password
                       </label>
                       {authMode === 'login' && (
                         <button
                           type="button"
                           onClick={() => switchAuthMode('reset')}
-                          className="text-xs font-semibold text-[#102544] hover:underline dark:text-[#facc15]"
+                          className="text-xs font-bold text-[#102544] hover:underline dark:text-[#FACC15]"
                         >
                           Forgot password?
                         </button>
@@ -380,14 +380,14 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
                       onChange={(e) => setPasswordInput(e.target.value)}
                       placeholder="At least 6 characters"
                       autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-[#24385c] dark:bg-[#16294b] dark:text-white"
+                      className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] px-3 text-sm text-[#172033] focus:border-[#102544] focus:outline-none dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:focus:border-[#FACC15]"
                     />
                   </div>
                 )}
 
                 {authMode === 'register' && (
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    <label className="mb-1 block text-xs font-semibold text-[#172033] dark:text-[#CBD5E1]">
                       Confirm Password
                     </label>
                     <input
@@ -396,7 +396,7 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Re-enter your password"
                       autoComplete="new-password"
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-[#24385c] dark:bg-[#16294b] dark:text-white"
+                      className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] px-3 text-sm text-[#172033] focus:border-[#102544] focus:outline-none dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:focus:border-[#FACC15]"
                     />
                   </div>
                 )}
@@ -404,7 +404,7 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
                 <button
                   type="submit"
                   disabled={busy || googleBusy}
-                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#102544] px-5 text-sm font-bold text-white transition-colors hover:bg-[#1b3a6b] disabled:opacity-60 dark:bg-[#facc15] dark:text-[#102544]"
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#FACC15] px-5 text-sm font-bold text-[#102544] transition-colors hover:bg-[#EAB308] disabled:opacity-60"
                 >
                   {authMode === 'register' ? (
                     <>
@@ -427,14 +427,14 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
             </div>
           ) : (
             <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-[#24385c]">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4 dark:border-[#24385C]">
                 <div>
-                  <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+                  <h2 className="font-display text-2xl font-bold text-[#102544] dark:text-white">
                     {t.account.profileTitle}
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-[#9fb0c8]">
+                  <p className="text-xs text-[#64748B] dark:text-[#9FB0C8]">
                     Signed in as{' '}
-                    <strong className="text-slate-800 dark:text-slate-100">
+                    <strong className="text-[#172033] dark:text-white">
                       {firebaseUser.email}
                     </strong>
                   </p>
@@ -444,7 +444,7 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
                   {isAdmin && (
                     <Link
                       to="/admin"
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#facc15] px-3.5 py-2 text-xs font-bold text-[#102544] hover:brightness-95"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#FACC15] px-3.5 py-2 text-xs font-bold text-[#102544] hover:bg-[#EAB308]"
                     >
                       <ShieldCheck className="h-4 w-4" />
                       <span>{t.nav.admin}</span>
@@ -453,7 +453,7 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
                   <button
                     type="button"
                     onClick={() => void signOutUser()}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-[#24385c] dark:text-slate-200 dark:hover:bg-[#16294b]"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] px-3.5 py-2 text-xs font-semibold text-[#172033] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:text-[#F1F5F9] dark:hover:bg-[#16294B]"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     <span>Sign out</span>
@@ -462,14 +462,14 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
               </div>
 
               {errorMsg && (
-                <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+                <div className="flex items-center gap-2 rounded-xl border border-[#E5484D]/40 bg-red-50 px-4 py-3 text-sm font-medium text-[#E5484D] dark:bg-red-950/30 dark:text-red-300">
                   <ShieldAlert className="h-4 w-4 shrink-0" />
                   <span>{errorMsg}</span>
                 </div>
               )}
 
               {savedNote && (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">
+                <div className="rounded-xl border border-[#16A36A]/40 bg-emerald-50 px-4 py-3 text-sm font-medium text-[#16A36A] dark:bg-emerald-950/30 dark:text-emerald-300">
                   {savedNote}
                 </div>
               )}
@@ -477,38 +477,38 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
               <form onSubmit={handleProfileSave} className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    <label className="mb-1 block text-xs font-semibold text-[#172033] dark:text-[#CBD5E1]">
                       {t.account.displayName}
                     </label>
                     <input
                       type="text"
                       value={profName}
                       onChange={(e) => setProfName(e.target.value)}
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-[#24385c] dark:bg-[#16294b] dark:text-white"
+                      className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] px-3 text-sm text-[#172033] focus:border-[#102544] focus:outline-none dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:focus:border-[#FACC15]"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    <label className="mb-1 block text-xs font-semibold text-[#172033] dark:text-[#CBD5E1]">
                       {t.account.email}
                     </label>
                     <input
                       type="email"
                       disabled
                       value={firebaseUser.email || ''}
-                      className="h-10 w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500 dark:border-[#24385c] dark:bg-[#0b1730] dark:text-[#9fb0c8]"
+                      className="h-10 w-full cursor-not-allowed rounded-xl border border-[#E2E8F0] bg-[#EDF2FA] px-3 text-sm text-[#64748B] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-[#9FB0C8]"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    <label className="mb-1 block text-xs font-semibold text-[#172033] dark:text-[#CBD5E1]">
                       {t.account.targetExam}
                     </label>
                     <select
                       value={profExam}
                       onChange={(e) => setProfExam(e.target.value)}
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-[#24385c] dark:bg-[#16294b] dark:text-white"
+                      className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] px-3 text-sm text-[#172033] focus:border-[#102544] focus:outline-none dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:focus:border-[#FACC15]"
                     >
                       {EXAM_CATEGORIES.map((ex) => (
                         <option key={ex.id} value={ex.name}>
@@ -518,13 +518,13 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    <label className="mb-1 block text-xs font-semibold text-[#172033] dark:text-[#CBD5E1]">
                       {t.account.preferredLang}
                     </label>
                     <select
                       value={profLang}
                       onChange={(e) => setProfLang(e.target.value)}
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-[#24385c] dark:bg-[#16294b] dark:text-white"
+                      className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] px-3 text-sm text-[#172033] focus:border-[#102544] focus:outline-none dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:focus:border-[#FACC15]"
                     >
                       <option value="English">English</option>
                       <option value="Bengali">বাংলা</option>
@@ -536,7 +536,7 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="rounded-xl bg-[#102544] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#1b3a6b] disabled:opacity-60 dark:bg-[#facc15] dark:text-[#102544]"
+                  className="rounded-xl bg-[#FACC15] px-5 py-2.5 text-sm font-bold text-[#102544] transition-colors hover:bg-[#EAB308] disabled:opacity-60"
                 >
                   {busy ? 'Saving…' : t.account.saveProfile}
                 </button>

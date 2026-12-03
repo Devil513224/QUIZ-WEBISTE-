@@ -51,24 +51,24 @@ export const CurrentAffairsPage: React.FC = () => {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mb-6 flex flex-col gap-4 rounded-2xl border border-[#1B3A6B] bg-[#102544] p-6 text-white shadow-sm sm:flex-row sm:items-end sm:justify-between sm:p-8">
         <div>
           <div className="mb-1 flex items-center gap-2">
-            <Newspaper className="h-5 w-5 text-[#102544] dark:text-[#facc15]" />
+            <Newspaper className="h-5 w-5 text-[#FACC15]" />
             <DemoLabel text={t.common.sample} />
           </div>
-          <h1 className="font-display text-3xl font-extrabold text-slate-900 dark:text-white">
+          <h1 className="font-display text-3xl font-extrabold tracking-tight">
             {t.updates.affairsTitle}
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-[#9fb0c8]">{t.updates.affairsSub}</p>
+          <p className="mt-1 text-sm text-[#CBD5E1]">{t.updates.affairsSub}</p>
         </div>
 
         {/* Period Tabs */}
         <div
           role="tablist"
           aria-label={t.updates.affairsTitle}
-          className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-[#24385c] dark:bg-[#122443]"
+          className="inline-flex rounded-xl border border-white/20 bg-[#0B1730]/60 p-1"
         >
           {periodLabels.map((p) => (
             <button
@@ -77,10 +77,10 @@ export const CurrentAffairsPage: React.FC = () => {
               role="tab"
               aria-selected={period === p.key}
               onClick={() => setPeriod(p.key)}
-              className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors ${
+              className={`rounded-lg px-4 py-1.5 text-sm font-bold transition-colors ${
                 period === p.key
-                  ? 'bg-[#102544] text-white dark:bg-[#facc15] dark:text-[#102544]'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-[#9fb0c8] dark:hover:text-white'
+                  ? 'bg-[#FACC15] text-[#102544]'
+                  : 'text-[#CBD5E1] hover:text-white'
               }`}
             >
               {p.label}
@@ -97,10 +97,10 @@ export const CurrentAffairsPage: React.FC = () => {
               key={cat}
               type="button"
               onClick={() => setCategory(cat)}
-              className={`rounded-lg border px-3 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
+              className={`rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors ${
                 category === cat
-                  ? 'border-[#102544] bg-[#102544] text-white dark:border-[#facc15] dark:bg-[#facc15] dark:text-[#102544]'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-[#24385c] dark:bg-[#122443] dark:text-[#9fb0c8] dark:hover:bg-[#16294b]'
+                  ? 'border-[#102544] bg-[#102544] text-white dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#102544]'
+                  : 'border-[#E2E8F0] bg-white text-[#172033] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#122443] dark:text-[#F1F5F9] dark:hover:bg-[#16294B]'
               }`}
             >
               {cat === 'All' ? t.common.all : cat}
@@ -109,13 +109,13 @@ export const CurrentAffairsPage: React.FC = () => {
         </div>
 
         <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.updates.searchAffairs}
-            className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#102544] focus:outline-none dark:border-[#24385c] dark:bg-[#122443] dark:text-white"
+            className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white pl-9 pr-3 text-sm text-[#172033] placeholder:text-[#64748B] focus:border-[#102544] focus:outline-none dark:border-[#24385C] dark:bg-[#122443] dark:text-white dark:focus:border-[#FACC15]"
           />
         </div>
       </div>
@@ -132,24 +132,24 @@ export const CurrentAffairsPage: React.FC = () => {
           {filtered.map((item) => (
             <article
               key={item.id}
-              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 transition-shadow hover:shadow-md dark:border-[#24385c] dark:bg-[#122443]"
+              className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs transition-colors hover:border-[#102544]/40 dark:border-[#24385C] dark:bg-[#122443] dark:hover:border-[#FACC15]/40"
             >
               <div>
                 <div className="mb-2 flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-[#102544] dark:text-[#facc15]">
+                  <span className="font-bold text-[#102544] dark:text-[#FACC15]">
                     {item.category}
                   </span>
                   <div className="flex items-center gap-2">
                     <DemoLabel text={t.common.sample} />
-                    <span className="font-mono-num text-slate-500 dark:text-[#9fb0c8]">
+                    <span className="font-mono-num text-[#64748B] dark:text-[#9FB0C8]">
                       {item.date}
                     </span>
                   </div>
                 </div>
-                <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                <h2 className="font-display text-lg font-bold text-[#102544] dark:text-white">
                   {item.title}
                 </h2>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-[#9fb0c8]">
+                <p className="mt-2 text-sm leading-relaxed text-[#64748B] dark:text-[#9FB0C8]">
                   {item.summary}
                 </p>
               </div>
@@ -179,20 +179,20 @@ export const JobsPage: React.FC = () => {
   const items = state.jobs.filter((j) => j.published && j.tab === activeTab);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <div className="mb-8">
+    <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mb-6 rounded-2xl border border-[#1B3A6B] bg-[#102544] p-6 text-white shadow-sm sm:p-8">
         <div className="mb-1 flex items-center gap-2">
-          <Briefcase className="h-5 w-5 text-[#102544] dark:text-[#facc15]" />
+          <Briefcase className="h-5 w-5 text-[#FACC15]" />
           <DemoLabel text={t.common.sampleNotReal} />
         </div>
-        <h1 className="font-display text-3xl font-extrabold text-slate-900 dark:text-white">
+        <h1 className="font-display text-3xl font-extrabold tracking-tight">
           {t.updates.jobsTitle}
         </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-[#9fb0c8]">{t.updates.jobsSub}</p>
+        <p className="mt-1 text-sm text-[#CBD5E1]">{t.updates.jobsSub}</p>
       </div>
 
       {/* Tabs */}
-      <div className="mb-6 flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-[#24385c]">
+      <div className="mb-6 flex flex-wrap gap-2 border-b border-[#E2E8F0] pb-3 dark:border-[#24385C]">
         {jobTabs.map((tab, idx) => (
           <button
             key={tab}
@@ -201,10 +201,10 @@ export const JobsPage: React.FC = () => {
               setActiveTab(tab);
               setExpandedId(null);
             }}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
               activeTab === tab
-                ? 'bg-[#102544] text-white dark:bg-[#facc15] dark:text-[#102544]'
-                : 'bg-white text-slate-700 hover:bg-slate-100 dark:bg-[#122443] dark:text-[#9fb0c8] dark:hover:bg-[#16294b]'
+                ? 'bg-[#102544] text-white dark:bg-[#FACC15] dark:text-[#102544]'
+                : 'border border-[#E2E8F0] bg-white text-[#172033] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#122443] dark:text-[#F1F5F9] dark:hover:bg-[#16294B]'
             }`}
           >
             {t.updates.jobTabs[idx] || tab}
@@ -221,30 +221,30 @@ export const JobsPage: React.FC = () => {
             return (
               <div
                 key={job.id}
-                className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24385c] dark:bg-[#122443]"
+                className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-xs dark:border-[#24385C] dark:bg-[#122443]"
               >
                 <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                       <DemoLabel text={t.common.sampleNotReal} />
-                      <span className="text-slate-400">·</span>
-                      <span className="font-medium text-slate-600 dark:text-[#9fb0c8]">
+                      <span className="text-[#64748B]">·</span>
+                      <span className="font-medium text-[#64748B] dark:text-[#9FB0C8]">
                         {job.organization}
                       </span>
                     </div>
-                    <h2 className="mt-1 font-display text-lg font-bold text-slate-900 dark:text-white">
+                    <h2 className="mt-1 font-display text-lg font-bold text-[#102544] dark:text-white">
                       {job.title}
                     </h2>
-                    <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-600 dark:text-[#9fb0c8]">
+                    <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-[#64748B] dark:text-[#9FB0C8]">
                       <span>
                         {t.updates.publishedOn}:{' '}
-                        <strong className="font-mono-num text-slate-900 dark:text-slate-100">
+                        <strong className="font-mono-num text-[#102544] dark:text-white">
                           {job.publishedDate}
                         </strong>
                       </span>
                       <span>
                         {t.updates.deadline}:{' '}
-                        <strong className="font-mono-num text-slate-900 dark:text-slate-100">
+                        <strong className="font-mono-num text-[#102544] dark:text-[#FACC15]">
                           {job.deadline}
                         </strong>
                       </span>
@@ -255,7 +255,7 @@ export const JobsPage: React.FC = () => {
                     type="button"
                     onClick={() => setExpandedId(isOpen ? null : job.id)}
                     aria-expanded={isOpen}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 dark:border-[#24385c] dark:bg-[#16294b] dark:text-slate-100 dark:hover:bg-[#1b3a6b]"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] px-4 py-2 text-sm font-semibold text-[#102544] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:hover:bg-[#16294B]"
                   >
                     <span>{isOpen ? t.common.hide : t.common.details}</span>
                     <ChevronDown
@@ -265,29 +265,29 @@ export const JobsPage: React.FC = () => {
                 </div>
 
                 {isOpen && (
-                  <div className="border-t border-slate-200 bg-slate-50/70 px-5 py-4 text-sm dark:border-[#24385c] dark:bg-[#0b1730]/50">
+                  <div className="border-t border-[#E2E8F0] bg-[#F4F7FC]/80 px-5 py-4 text-sm dark:border-[#24385C] dark:bg-[#0B1730]/70">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                       <div>
-                        <div className="text-xs text-slate-500 dark:text-[#9fb0c8]">
+                        <div className="text-xs text-[#64748B] dark:text-[#9FB0C8]">
                           {t.updates.appStart}
                         </div>
-                        <div className="mt-0.5 font-mono-num font-semibold text-slate-900 dark:text-white">
+                        <div className="mt-0.5 font-mono-num font-semibold text-[#102544] dark:text-white">
                           {job.startDate}
                         </div>
                       </div>
                       <div>
-                        <div className="text-xs text-slate-500 dark:text-[#9fb0c8]">
+                        <div className="text-xs text-[#64748B] dark:text-[#9FB0C8]">
                           {t.updates.deadline}
                         </div>
-                        <div className="mt-0.5 font-mono-num font-semibold text-slate-900 dark:text-white">
+                        <div className="mt-0.5 font-mono-num font-semibold text-[#102544] dark:text-white">
                           {job.deadline}
                         </div>
                       </div>
                       <div>
-                        <div className="text-xs text-slate-500 dark:text-[#9fb0c8]">
+                        <div className="text-xs text-[#64748B] dark:text-[#9FB0C8]">
                           {t.updates.eligibility}
                         </div>
-                        <div className="mt-0.5 font-medium text-slate-800 dark:text-slate-200">
+                        <div className="mt-0.5 font-medium text-[#172033] dark:text-[#F1F5F9]">
                           {job.eligibility}
                         </div>
                       </div>
@@ -297,7 +297,7 @@ export const JobsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => showToast(t.updates.officialNoticeToast)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#102544] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1b3a6b] dark:bg-[#facc15] dark:text-[#102544]"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#FACC15] px-4 py-2 text-xs font-bold text-[#102544] transition-colors hover:bg-[#EAB308]"
                       >
                         <span>{t.updates.officialNotice}</span>
                         <ExternalLink className="h-3.5 w-3.5" />
@@ -325,29 +325,29 @@ export const LeaderboardPage: React.FC = () => {
   const localBonusPoints = state.testHistory.reduce((acc, a) => acc + Math.max(0, Math.round(a.score * 20)), 0);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mb-6 flex flex-col gap-4 rounded-2xl border border-[#1B3A6B] bg-[#102544] p-6 text-white shadow-sm sm:flex-row sm:items-end sm:justify-between sm:p-8">
         <div>
           <div className="mb-1 flex items-center gap-2">
-            <Trophy className="h-5 w-5 text-[#102544] dark:text-[#facc15]" />
+            <Trophy className="h-5 w-5 text-[#FACC15]" />
             <DemoLabel text={t.common.sample} />
           </div>
-          <h1 className="font-display text-3xl font-extrabold text-slate-900 dark:text-white">
+          <h1 className="font-display text-3xl font-extrabold tracking-tight">
             {t.updates.leaderboardTitle}
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-[#9fb0c8]">{t.updates.leaderboardSub}</p>
+          <p className="mt-1 text-sm text-[#CBD5E1]">{t.updates.leaderboardSub}</p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-[#24385c] dark:bg-[#122443]">
+        <div className="inline-flex rounded-xl border border-white/20 bg-[#0B1730]/60 p-1">
           {(['Daily', 'Weekly', 'Monthly'] as const).map((key, idx) => (
             <button
               key={key}
               type="button"
               onClick={() => setPeriod(key)}
-              className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors ${
+              className={`rounded-lg px-4 py-1.5 text-sm font-bold transition-colors ${
                 period === key
-                  ? 'bg-[#102544] text-white dark:bg-[#facc15] dark:text-[#102544]'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-[#9fb0c8] dark:hover:text-white'
+                  ? 'bg-[#FACC15] text-[#102544]'
+                  : 'text-[#CBD5E1] hover:text-white'
               }`}
             >
               {t.updates.tabsPeriod[idx] || key}
@@ -358,32 +358,32 @@ export const LeaderboardPage: React.FC = () => {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="lg:col-span-8">
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24385c] dark:bg-[#122443]">
+          <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-xs dark:border-[#24385C] dark:bg-[#122443]">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-[#24385c] dark:bg-[#16294b] dark:text-[#9fb0c8]">
+              <thead className="border-b border-[#E2E8F0] bg-[#F4F7FC] text-xs font-bold uppercase tracking-wider text-[#64748B] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-[#9FB0C8]">
                 <tr>
                   <th className="px-5 py-3">#</th>
                   <th className="px-5 py-3">{t.account.displayName}</th>
                   <th className="px-5 py-3 text-right">{t.common.pts}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-[#24385c]">
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#24385C]">
                 {rows.map((entry, idx) => (
                   <tr
                     key={entry.name}
                     className={
                       entry.name === state.profile.name
-                        ? 'bg-[#eef2f8]/70 dark:bg-[#16294b]'
+                        ? 'bg-[#FACC15]/15 dark:bg-[#FACC15]/10'
                         : ''
                     }
                   >
-                    <td className="px-5 py-3.5 font-mono-num font-bold text-[#102544] dark:text-[#facc15]">
+                    <td className="px-5 py-3.5 font-mono-num font-bold text-[#102544] dark:text-[#FACC15]">
                       #{idx + 1}
                     </td>
-                    <td className="px-5 py-3.5 font-semibold text-slate-900 dark:text-white">
+                    <td className="px-5 py-3.5 font-semibold text-[#172033] dark:text-white">
                       {entry.name}
                     </td>
-                    <td className="px-5 py-3.5 text-right font-mono-num font-bold text-slate-800 dark:text-slate-100">
+                    <td className="px-5 py-3.5 text-right font-mono-num font-bold text-[#102544] dark:text-[#F1F5F9]">
                       {entry.points} {t.common.pts}
                     </td>
                   </tr>
@@ -394,27 +394,27 @@ export const LeaderboardPage: React.FC = () => {
         </div>
 
         <div className="space-y-6 lg:col-span-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-[#24385c] dark:bg-[#122443]">
-            <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#24385C] dark:bg-[#122443]">
+            <h2 className="font-display text-lg font-bold text-[#102544] dark:text-white">
               {t.updates.yourRankTitle}
             </h2>
             <div className="mt-3 flex items-baseline justify-between">
-              <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+              <span className="text-sm font-semibold text-[#172033] dark:text-[#F1F5F9]">
                 {state.profile.name}
               </span>
-              <span className="font-mono-num text-xl font-extrabold text-[#102544] dark:text-[#facc15]">
+              <span className="font-mono-num text-xl font-extrabold text-[#102544] dark:text-[#FACC15]">
                 {1175 + localBonusPoints} {t.common.pts}
               </span>
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-[#9fb0c8]">
+            <p className="mt-2 text-xs leading-relaxed text-[#64748B] dark:text-[#9FB0C8]">
               {t.updates.yourRankNote}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-[#24385c] dark:bg-[#122443]">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#24385C] dark:bg-[#122443]">
             <div className="flex items-center gap-2">
-              <Award className="h-5 w-5 text-[#102544] dark:text-[#facc15]" />
-              <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+              <Award className="h-5 w-5 text-[#FACC15]" />
+              <h2 className="font-display text-lg font-bold text-[#102544] dark:text-white">
                 {t.updates.badgesTitle}
               </h2>
             </div>
@@ -422,7 +422,7 @@ export const LeaderboardPage: React.FC = () => {
               {ACHIEVEMENT_BADGES.map((badge) => (
                 <div
                   key={badge}
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-800 dark:border-[#24385c] dark:bg-[#16294b] dark:text-slate-100"
+                  className="rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] px-3 py-2.5 text-xs font-semibold text-[#172033] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-[#F1F5F9]"
                 >
                   {badge}
                 </div>
@@ -467,28 +467,28 @@ export const PlannerPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <div className="mb-8">
+    <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mb-6 rounded-2xl border border-[#1B3A6B] bg-[#102544] p-6 text-white shadow-sm sm:p-8">
         <div className="mb-1 flex items-center gap-2">
-          <Calendar className="h-5 w-5 text-[#102544] dark:text-[#facc15]" />
+          <Calendar className="h-5 w-5 text-[#FACC15]" />
           <DemoLabel text={t.common.demo} />
         </div>
-        <h1 className="font-display text-3xl font-extrabold text-slate-900 dark:text-white">
+        <h1 className="font-display text-3xl font-extrabold tracking-tight">
           {t.updates.plannerTitle}
         </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-[#9fb0c8]">{t.updates.plannerSub}</p>
+        <p className="mt-1 text-sm text-[#CBD5E1]">{t.updates.plannerSub}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Countdown + Subject Sliders */}
         <div className="space-y-6 lg:col-span-5">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-[#24385c] dark:bg-[#122443]">
-            <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#24385C] dark:bg-[#122443]">
+            <h2 className="font-display text-lg font-bold text-[#102544] dark:text-white">
               {t.updates.examCountdown}
             </h2>
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-[#9fb0c8]">
+                <label className="mb-1 block text-xs font-semibold text-[#64748B] dark:text-[#9FB0C8]">
                   {t.account.targetExam}
                 </label>
                 <select
@@ -496,7 +496,7 @@ export const PlannerPage: React.FC = () => {
                   onChange={(e) =>
                     updatePlanner((prev) => ({ ...prev, exam: e.target.value }))
                   }
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-[#24385c] dark:bg-[#16294b] dark:text-white"
+                  className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#172033] focus:border-[#102544] focus:outline-none dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:focus:border-[#FACC15]"
                 >
                   {EXAM_CATEGORIES.map((ex) => (
                     <option key={ex.id} value={ex.name}>
@@ -506,7 +506,7 @@ export const PlannerPage: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-[#9fb0c8]">
+                <label className="mb-1 block text-xs font-semibold text-[#64748B] dark:text-[#9FB0C8]">
                   {t.updates.examCountdown}
                 </label>
                 <input
@@ -515,14 +515,14 @@ export const PlannerPage: React.FC = () => {
                   onChange={(e) =>
                     updatePlanner((prev) => ({ ...prev, date: e.target.value }))
                   }
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-[#24385c] dark:bg-[#16294b] dark:text-white"
+                  className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#172033] focus:border-[#102544] focus:outline-none dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:focus:border-[#FACC15]"
                 />
               </div>
             </div>
 
-            <div className="mt-4 rounded-xl bg-[#eef2f8] p-4 dark:bg-[#16294b]">
+            <div className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] p-4 dark:border-[#24385C] dark:bg-[#0B1730]">
               {daysLeftInfo.status === 'empty' && (
-                <p className="text-sm text-slate-600 dark:text-[#9fb0c8]">
+                <p className="text-sm text-[#64748B] dark:text-[#9FB0C8]">
                   {t.updates.pickExamDate}
                 </p>
               )}
@@ -533,10 +533,10 @@ export const PlannerPage: React.FC = () => {
               )}
               {daysLeftInfo.status === 'ok' && (
                 <div className="flex items-baseline gap-2">
-                  <span className="font-mono-num text-3xl font-extrabold text-[#102544] dark:text-[#facc15]">
+                  <span className="font-mono-num text-3xl font-extrabold text-[#102544] dark:text-[#FACC15]">
                     {daysLeftInfo.days}
                   </span>
-                  <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                  <span className="text-sm font-medium text-[#172033] dark:text-[#F1F5F9]">
                     {t.updates.daysLeftFor.replace('{exam}', state.planner.exam)}
                   </span>
                 </div>
@@ -544,16 +544,16 @@ export const PlannerPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-[#24385c] dark:bg-[#122443]">
-            <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#24385C] dark:bg-[#122443]">
+            <h2 className="font-display text-lg font-bold text-[#102544] dark:text-white">
               {t.updates.prepProgressTitle}
             </h2>
             <div className="mt-4 space-y-4">
               {Object.entries(state.planner.subjectProgress).map(([subj, pct]) => (
                 <div key={subj}>
                   <div className="mb-1 flex items-center justify-between text-sm">
-                    <span className="font-medium text-slate-800 dark:text-slate-100">{subj}</span>
-                    <span className="font-mono-num font-bold text-[#102544] dark:text-[#facc15]">
+                    <span className="font-medium text-[#172033] dark:text-[#F1F5F9]">{subj}</span>
+                    <span className="font-mono-num font-bold text-[#102544] dark:text-[#FACC15]">
                       {pct}%
                     </span>
                   </div>
@@ -570,7 +570,7 @@ export const PlannerPage: React.FC = () => {
                         subjectProgress: { ...prev.subjectProgress, [subj]: val },
                       }));
                     }}
-                    className="h-2 w-full cursor-pointer accent-[#102544] dark:accent-[#facc15]"
+                    className="h-2 w-full cursor-pointer accent-[#102544]"
                   />
                 </div>
               ))}
@@ -580,8 +580,8 @@ export const PlannerPage: React.FC = () => {
 
         {/* Today's Targets */}
         <div className="lg:col-span-7">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-[#24385c] dark:bg-[#122443]">
-            <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#24385C] dark:bg-[#122443]">
+            <h2 className="font-display text-lg font-bold text-[#102544] dark:text-white">
               {t.updates.todaysTargets}
             </h2>
 
@@ -591,11 +591,11 @@ export const PlannerPage: React.FC = () => {
                 value={newTask}
                 onChange={(e) => setNewTask(e.target.value)}
                 placeholder={t.updates.newTargetPlaceholder}
-                className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#102544] focus:outline-none dark:border-[#24385c] dark:bg-[#16294b] dark:text-white"
+                className="h-10 min-w-0 flex-1 rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#172033] placeholder:text-[#64748B] focus:border-[#102544] focus:outline-none dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:focus:border-[#FACC15]"
               />
               <button
                 type="submit"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#102544] px-4 text-sm font-semibold text-white hover:bg-[#1b3a6b] dark:bg-[#facc15] dark:text-[#102544]"
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[#FACC15] px-4 text-sm font-bold text-[#102544] transition-colors hover:bg-[#EAB308]"
               >
                 <Plus className="h-4 w-4" />
                 <span>{t.updates.addTarget}</span>
@@ -603,11 +603,11 @@ export const PlannerPage: React.FC = () => {
             </form>
 
             {state.planner.tasks.length === 0 ? (
-              <p className="mt-6 text-sm text-slate-500 dark:text-[#9fb0c8]">
+              <p className="mt-6 text-sm text-[#64748B] dark:text-[#9FB0C8]">
                 {t.updates.noTargets}
               </p>
             ) : (
-              <ul className="mt-5 divide-y divide-slate-200 dark:divide-[#24385c]">
+              <ul className="mt-5 divide-y divide-[#E2E8F0] dark:divide-[#24385C]">
                 {state.planner.tasks.map((task) => (
                   <li key={task.id} className="flex items-center justify-between gap-3 py-3">
                     <button
@@ -623,10 +623,10 @@ export const PlannerPage: React.FC = () => {
                       className="flex min-w-0 flex-1 items-center gap-3 text-left"
                     >
                       <span
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors ${
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
                           task.done
-                            ? 'border-[#102544] bg-[#102544] text-white dark:border-[#facc15] dark:bg-[#facc15] dark:text-[#102544]'
-                            : 'border-slate-300 dark:border-[#24385c]'
+                            ? 'border-[#16A36A] bg-[#16A36A] text-white'
+                            : 'border-[#E2E8F0] dark:border-[#24385C]'
                         }`}
                       >
                         {task.done && <Check className="h-3.5 w-3.5" />}
@@ -634,8 +634,8 @@ export const PlannerPage: React.FC = () => {
                       <span
                         className={`text-sm ${
                           task.done
-                            ? 'text-slate-400 line-through dark:text-slate-500'
-                            : 'font-medium text-slate-800 dark:text-slate-100'
+                            ? 'text-[#64748B] line-through dark:text-[#9FB0C8]/60'
+                            : 'font-medium text-[#172033] dark:text-[#F1F5F9]'
                         }`}
                       >
                         {task.text}
@@ -650,7 +650,7 @@ export const PlannerPage: React.FC = () => {
                         }))
                       }
                       aria-label={t.updates.remove}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                      className="rounded-lg p-1.5 text-[#64748B] hover:bg-red-50 hover:text-[#E5484D] dark:hover:bg-red-950/40 dark:hover:text-red-400"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -672,58 +672,62 @@ export const AboutPage: React.FC = () => {
   const { t } = useApp();
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-10 dark:border-[#24385c] dark:bg-[#122443]">
-        <div className="flex items-center gap-4">
-          <img
-            src={LOGO_URL}
-            alt={t.brand.logoAlt}
-            className="h-16 w-16 rounded-full object-cover"
-            referrerPolicy="no-referrer"
-          />
-          <div>
-            <h1 className="font-display text-3xl font-extrabold text-slate-900 dark:text-white">
-              {t.updates.aboutTitle}
-            </h1>
-            <p className="text-sm font-semibold text-[#102544] dark:text-[#facc15]">
-              {t.brand.tagline}
-            </p>
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-xs dark:border-[#24385C] dark:bg-[#122443]">
+        <div className="border-b border-[#1B3A6B] bg-[#102544] p-6 text-white sm:p-10">
+          <div className="flex items-center gap-4">
+            <img
+              src={LOGO_URL}
+              alt={t.brand.logoAlt}
+              className="h-16 w-16 rounded-full border-2 border-[#FACC15] object-cover"
+              referrerPolicy="no-referrer"
+            />
+            <div>
+              <h1 className="font-display text-3xl font-extrabold tracking-tight">
+                {t.updates.aboutTitle}
+              </h1>
+              <p className="text-sm font-bold text-[#FACC15]">
+                {t.brand.tagline}
+              </p>
+            </div>
           </div>
         </div>
 
-        <div className="mt-6 space-y-4 text-base leading-relaxed text-slate-700 dark:text-slate-200">
-          <p>{t.updates.aboutMission}</p>
-          <p>{t.updates.aboutPromise}</p>
-        </div>
+        <div className="p-6 sm:p-10">
+          <div className="space-y-4 text-base leading-relaxed text-[#172033] dark:text-[#F1F5F9]">
+            <p>{t.updates.aboutMission}</p>
+            <p>{t.updates.aboutPromise}</p>
+          </div>
 
-        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {t.home.whyItems.map((item) => (
-            <div
-              key={item.title}
-              className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-[#24385c] dark:bg-[#16294b]"
-            >
-              <div className="flex items-center gap-2 font-display text-base font-bold text-slate-900 dark:text-white">
-                <ShieldCheck className="h-4 w-4 text-[#102544] dark:text-[#facc15]" />
-                <span>{item.title}</span>
+          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {t.home.whyItems.map((item) => (
+              <div
+                key={item.title}
+                className="rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] p-4 dark:border-[#24385C] dark:bg-[#0B1730]"
+              >
+                <div className="flex items-center gap-2 font-display text-base font-bold text-[#102544] dark:text-white">
+                  <ShieldCheck className="h-4 w-4 text-[#FACC15]" />
+                  <span>{item.title}</span>
+                </div>
+                <p className="mt-1 text-sm text-[#64748B] dark:text-[#9FB0C8]">{item.desc}</p>
               </div>
-              <p className="mt-1 text-sm text-slate-600 dark:text-[#9fb0c8]">{item.desc}</p>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
 
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Link
-            to="/exams"
-            className="rounded-xl bg-[#102544] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1b3a6b] dark:bg-[#facc15] dark:text-[#102544]"
-          >
-            {t.nav.exams}
-          </Link>
-          <Link
-            to="/tests"
-            className="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-[#24385c] dark:text-slate-100 dark:hover:bg-[#16294b]"
-          >
-            {t.nav.mockTests}
-          </Link>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link
+              to="/exams"
+              className="rounded-xl bg-[#FACC15] px-5 py-2.5 text-sm font-bold text-[#102544] transition-colors hover:bg-[#EAB308]"
+            >
+              {t.nav.exams}
+            </Link>
+            <Link
+              to="/tests"
+              className="rounded-xl border border-[#E2E8F0] bg-white px-5 py-2.5 text-sm font-semibold text-[#102544] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:hover:bg-[#16294B]"
+            >
+              {t.nav.mockTests}
+            </Link>
+          </div>
         </div>
       </div>
     </div>

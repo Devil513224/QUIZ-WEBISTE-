@@ -4,10 +4,13 @@ import { useApp } from '../context/AppContext';
 import { DemoLabel, EmptyState } from '../components/CommonUI';
 import { type StudyMaterialItem } from '../data/demoData';
 
+const PAGE_SIZE = 8;
+
 export const MaterialsPage: React.FC = () => {
   const { state, t, toggleSaveMaterial, showToast } = useApp();
   const [query, setQuery] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('All');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [previewPdf, setPreviewPdf] = useState<{ title: string; src: string } | null>(null);
 
   const publishedMaterials = useMemo(
@@ -28,6 +31,9 @@ export const MaterialsPage: React.FC = () => {
       m.subject.toLowerCase().includes(query.toLowerCase());
     return matchSub && matchQ;
   });
+
+  const shownMaterials = filtered.slice(0, visibleCount);
+  const hasMore = filtered.length > visibleCount;
 
   const handleDownload = (mat: StudyMaterialItem) => {
     const pdfSrc = mat.pdfUrl || mat.pdfDataUrl;
@@ -56,34 +62,45 @@ export const MaterialsPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="font-display text-3xl font-extrabold text-slate-900 dark:text-white">
-            {t.hub.materialsTitle}
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-[#9fb0c8]">{t.hub.materialsSub}</p>
+    <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8">
+      <div className="rounded-2xl border border-[#1B3A6B] bg-[#102544] p-6 text-white shadow-sm sm:p-8">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <div className="text-xs font-bold text-[#FACC15]">
+              PDF Study Notes &amp; Revision Capsules
+            </div>
+            <h1 className="mt-1.5 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
+              {t.hub.materialsTitle}
+            </h1>
+            <p className="mt-1.5 text-sm text-[#CBD5E1]">{t.hub.materialsSub}</p>
+          </div>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setVisibleCount(PAGE_SIZE);
+            }}
+            placeholder={t.hub.searchMaterials}
+            aria-label={t.hub.searchMaterials}
+            className="h-11 w-full rounded-xl border border-[#24385C] bg-white px-3.5 text-sm text-[#172033] placeholder:text-[#64748B] focus:border-[#FACC15] focus:outline-none sm:h-10 sm:w-72"
+          />
         </div>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t.hub.searchMaterials}
-          aria-label={t.hub.searchMaterials}
-          className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm sm:w-72 dark:border-[#24385c] dark:bg-[#122443] dark:text-white"
-        />
       </div>
 
-      <div className="mt-5 flex flex-wrap gap-2">
+      <div className="no-scrollbar mt-5 flex max-w-full flex-nowrap gap-1.5 overflow-x-auto rounded-xl border border-[#E2E8F0] bg-white p-1.5 sm:inline-flex sm:flex-wrap dark:border-[#24385C] dark:bg-[#122443]">
         {subjects.map((sub) => (
           <button
             key={sub}
             type="button"
-            onClick={() => setSubjectFilter(sub)}
-            className={`whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
+            onClick={() => {
+              setSubjectFilter(sub);
+              setVisibleCount(PAGE_SIZE);
+            }}
+            className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors sm:min-h-[36px] sm:text-sm ${
               subjectFilter === sub
-                ? 'bg-[#102544] text-white dark:bg-[#facc15] dark:text-[#102544]'
-                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-[#24385c] dark:bg-[#122443] dark:text-slate-200'
+                ? 'bg-[#102544] text-white dark:bg-[#FACC15] dark:text-[#102544]'
+                : 'text-[#64748B] hover:bg-[#EDF2FA] hover:text-[#102544] dark:text-[#9FB0C8] dark:hover:bg-[#16294B] dark:hover:text-white'
             }`}
           >
             {sub === 'All' ? t.common.all : sub}
@@ -93,72 +110,88 @@ export const MaterialsPage: React.FC = () => {
 
       <div className="mt-6">
         {filtered.length === 0 ? (
-          <EmptyState onReset={() => { setQuery(''); setSubjectFilter('All'); }} />
+          <EmptyState onReset={() => { setQuery(''); setSubjectFilter('All'); setVisibleCount(PAGE_SIZE); }} />
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {filtered.map((mat) => {
-              const isSaved = state.savedMaterials.includes(mat.id);
-              const pdfSrc = mat.pdfUrl || mat.pdfDataUrl;
-              return (
-                <div
-                  key={mat.id}
-                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 dark:border-[#24385c] dark:bg-[#122443]"
-                >
-                  <div>
-                    {pdfSrc ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                        <FileText className="h-3.5 w-3.5" />
-                        <span>{mat.fileName ? `PDF · ${mat.fileName}` : 'PDF Attached'}</span>
-                      </span>
-                    ) : (
-                      <DemoLabel text={`${t.common.demo} PDF`} />
-                    )}
-                    <h2 className="mt-1.5 font-display text-lg font-bold text-slate-900 dark:text-white">
-                      {mat.title}
-                    </h2>
-                    <p className="mt-1 text-xs font-medium text-slate-500 dark:text-[#9fb0c8]">
-                      {mat.subject} · <span className="font-mono-num">{mat.pages}</span> {t.common.pages}
-                    </p>
-                    <p className="mt-2.5 text-sm text-slate-600 dark:text-slate-300">{mat.summary}</p>
-                  </div>
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {shownMaterials.map((mat) => {
+                const isSaved = state.savedMaterials.includes(mat.id);
+                const pdfSrc = mat.pdfUrl || mat.pdfDataUrl;
+                return (
+                  <div
+                    key={mat.id}
+                    className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs transition-all hover:border-[#102544]/40 hover:shadow-md dark:border-[#24385C] dark:bg-[#122443] dark:hover:border-[#FACC15]/50"
+                  >
+                    <div>
+                      {pdfSrc ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-[#16A36A]">
+                          <FileText className="h-3.5 w-3.5" />
+                          <span>{mat.fileName ? `PDF · ${mat.fileName}` : 'PDF Attached'}</span>
+                        </span>
+                      ) : (
+                        <DemoLabel text={`${t.common.demo} PDF`} />
+                      )}
+                      <h2 className="mt-1.5 font-display text-lg font-bold text-[#102544] dark:text-white">
+                        {mat.title}
+                      </h2>
+                      <p className="mt-1 text-xs font-semibold text-[#64748B] dark:text-[#9FB0C8]">
+                        {mat.subject} · <span className="font-mono-num">{mat.pages}</span> {t.common.pages}
+                      </p>
+                      <p className="mt-2.5 text-sm leading-relaxed text-[#64748B] dark:text-[#CBD5E1]">
+                        {mat.summary}
+                      </p>
+                    </div>
 
-                  <div className="mt-5 flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleDownload(mat)}
-                      className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#102544] px-3 text-xs font-semibold text-white hover:bg-[#1b3a6b] dark:bg-[#facc15] dark:text-[#102544]"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      <span>{t.hub.download}</span>
-                    </button>
-                    {pdfSrc && (
+                    <div className="mt-5 flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => setPreviewPdf({ title: mat.title, src: pdfSrc })}
-                        aria-label={`Preview ${mat.title}`}
-                        className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-[#24385c] dark:bg-[#122443] dark:text-slate-200"
+                        onClick={() => handleDownload(mat)}
+                        className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#FACC15] px-3 text-xs font-bold text-[#102544] transition-transform active:scale-[0.98] hover:bg-[#EAB308] sm:h-9"
                       >
-                        <Eye className="h-3.5 w-3.5" />
+                        <Download className="h-3.5 w-3.5" />
+                        <span>{t.hub.download}</span>
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => toggleSaveMaterial(mat.id)}
-                      aria-pressed={isSaved}
-                      className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
-                        isSaved
-                          ? 'border-[#102544] bg-[#eef2f8] text-[#102544] dark:border-[#facc15] dark:bg-[#16294b] dark:text-[#facc15]'
-                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-[#24385c] dark:bg-[#122443] dark:text-slate-200'
-                      }`}
-                    >
-                      <Bookmark className={`h-3.5 w-3.5 ${isSaved ? 'fill-current' : ''}`} />
-                      <span>{isSaved ? t.hub.savedBtn : t.hub.saveBtn}</span>
-                    </button>
+                      {pdfSrc && (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewPdf({ title: mat.title, src: pdfSrc })}
+                          aria-label={`Preview ${mat.title}`}
+                          className="inline-flex h-11 min-w-[44px] items-center justify-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#EDF2FA] px-3 text-xs font-bold text-[#102544] hover:bg-[#E2E8F0] sm:h-9 sm:min-w-0 sm:px-2.5 dark:border-[#24385C] dark:bg-[#16294B] dark:text-white dark:hover:bg-[#1E355E]"
+                        >
+                          <Eye className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => toggleSaveMaterial(mat.id)}
+                        aria-pressed={isSaved}
+                        className={`inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors sm:h-9 ${
+                          isSaved
+                            ? 'border-[#102544] bg-[#102544] text-[#FACC15] dark:border-[#FACC15] dark:bg-[#16294B]'
+                            : 'border-[#E2E8F0] bg-white text-[#172033] hover:bg-[#F4F7FC] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-[#F1F5F9] dark:hover:bg-[#16294B]'
+                        }`}
+                      >
+                        <Bookmark className={`h-3.5 w-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                        <span>{isSaved ? t.hub.savedBtn : t.hub.saveBtn}</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+
+            {hasMore && (
+              <div className="mt-6 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                  className="h-10 rounded-xl border border-[#E2E8F0] bg-white px-6 text-sm font-bold text-[#102544] transition-colors hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#122443] dark:text-[#FACC15] dark:hover:bg-[#16294B]"
+                >
+                  Load More Materials ({filtered.length - shownMaterials.length} remaining)
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -166,20 +199,18 @@ export const MaterialsPage: React.FC = () => {
       {previewPdf && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-slate-950/70"
+            className="fixed inset-0 bg-[#0B1730]/75 backdrop-blur-xs"
             onClick={() => setPreviewPdf(null)}
             aria-hidden="true"
           />
-          <div className="relative z-10 flex h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-[#24385c] dark:bg-[#122443]">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-[#24385c]">
-              <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
-                {previewPdf.title}
-              </h3>
+          <div className="relative z-10 flex h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-2xl dark:border-[#24385C] dark:bg-[#122443]">
+            <div className="flex items-center justify-between border-b border-[#1B3A6B] bg-[#102544] px-5 py-3.5 text-white">
+              <h3 className="font-display text-base font-bold">{previewPdf.title}</h3>
               <button
                 type="button"
                 onClick={() => setPreviewPdf(null)}
                 aria-label={t.nav.close}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-[#16294b]"
+                className="rounded-lg bg-white/10 p-1.5 text-white hover:bg-white/20"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -187,7 +218,7 @@ export const MaterialsPage: React.FC = () => {
             <iframe
               title={previewPdf.title}
               src={previewPdf.src}
-              className="w-full flex-1 bg-slate-100 dark:bg-[#0b1730]"
+              className="w-full flex-1 bg-[#F4F7FC] dark:bg-[#0B1730]"
             />
           </div>
         </div>

@@ -46,17 +46,17 @@ export const NotificationsPage: React.FC = () => {
     activeNotifs.every((n) => state.notifications.clearedIds.includes(n.id));
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mb-6 flex flex-col gap-4 rounded-2xl border border-[#1B3A6B] bg-[#102544] p-6 text-white shadow-sm sm:flex-row sm:items-end sm:justify-between sm:p-8">
         <div>
           <div className="mb-1 flex items-center gap-2">
-            <Bell className="h-5 w-5 text-[#102544] dark:text-[#facc15]" />
+            <Bell className="h-5 w-5 text-[#FACC15]" />
             <DemoLabel text={t.common.sample} />
           </div>
-          <h1 className="font-display text-3xl font-extrabold text-slate-900 dark:text-white">
+          <h1 className="font-display text-3xl font-extrabold tracking-tight">
             {t.notifications.title}
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-[#9fb0c8]">
+          <p className="mt-1 text-sm text-[#CBD5E1]">
             {t.notifications.unreadCount.replace('{count}', String(unreadNotificationsCount))}
           </p>
         </div>
@@ -65,7 +65,7 @@ export const NotificationsPage: React.FC = () => {
           <button
             type="button"
             onClick={markAllNotifsRead}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-[#24385c] dark:bg-[#122443] dark:text-slate-100 dark:hover:bg-[#16294b]"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-white/20"
           >
             <CheckCheck className="h-4 w-4" />
             <span>{t.notifications.markAllRead}</span>
@@ -75,7 +75,7 @@ export const NotificationsPage: React.FC = () => {
             <button
               type="button"
               onClick={restoreNotifs}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#102544] px-3.5 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#1b3a6b] dark:bg-[#facc15] dark:text-[#102544]"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#FACC15] px-4 text-xs sm:text-sm font-bold text-[#102544] transition-colors hover:bg-[#EAB308]"
             >
               <RotateCcw className="h-4 w-4" />
               <span>{t.notifications.restoreCleared}</span>
@@ -84,7 +84,7 @@ export const NotificationsPage: React.FC = () => {
             <button
               type="button"
               onClick={clearAllNotifs}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/40 dark:bg-[#122443] dark:text-red-400 dark:hover:bg-red-950/30"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-red-400/40 bg-red-500/15 px-4 text-xs sm:text-sm font-semibold text-red-200 transition-colors hover:bg-red-500/25"
             >
               <Trash2 className="h-4 w-4" />
               <span>{t.notifications.clearAll}</span>
@@ -94,16 +94,16 @@ export const NotificationsPage: React.FC = () => {
       </div>
 
       {/* Filters */}
-      <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-[#24385c] dark:bg-[#122443]">
+      <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xs dark:border-[#24385C] dark:bg-[#122443]">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-xl border border-slate-200 p-1 dark:border-[#24385c]">
+          <div className="inline-flex rounded-xl border border-[#E2E8F0] p-1 dark:border-[#24385C]">
             <button
               type="button"
               onClick={() => setViewMode('all')}
-              className={`rounded-lg px-3.5 py-1 text-xs sm:text-sm font-semibold ${
+              className={`rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition-colors ${
                 viewMode === 'all'
-                  ? 'bg-[#102544] text-white dark:bg-[#facc15] dark:text-[#102544]'
-                  : 'text-slate-600 dark:text-[#9fb0c8]'
+                  ? 'bg-[#102544] text-white dark:bg-[#FACC15] dark:text-[#102544]'
+                  : 'text-[#64748B] dark:text-[#9FB0C8]'
               }`}
             >
               {t.notifications.all}
@@ -111,10 +111,10 @@ export const NotificationsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setViewMode('unread')}
-              className={`rounded-lg px-3.5 py-1 text-xs sm:text-sm font-semibold ${
+              className={`rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition-colors ${
                 viewMode === 'unread'
-                  ? 'bg-[#102544] text-white dark:bg-[#facc15] dark:text-[#102544]'
-                  : 'text-slate-600 dark:text-[#9fb0c8]'
+                  ? 'bg-[#102544] text-white dark:bg-[#FACC15] dark:text-[#102544]'
+                  : 'text-[#64748B] dark:text-[#9FB0C8]'
               }`}
             >
               {t.notifications.unread}
@@ -122,13 +122,13 @@ export const NotificationsPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-[#9fb0c8]">
+            <span className="text-xs font-medium text-[#64748B] dark:text-[#9FB0C8]">
               {t.notifications.forAudience}:
             </span>
             <select
               value={audience}
               onChange={(e) => setAudience(e.target.value)}
-              className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs sm:text-sm text-slate-800 dark:border-[#24385c] dark:bg-[#16294b] dark:text-slate-100"
+              className="h-9 rounded-xl border border-[#E2E8F0] bg-white px-3 text-xs sm:text-sm text-[#172033] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white"
             >
               {audiences.map((aud) => (
                 <option key={aud} value={aud}>
@@ -145,10 +145,10 @@ export const NotificationsPage: React.FC = () => {
               key={tp}
               type="button"
               onClick={() => setTypeFilter(tp)}
-              className={`rounded-lg border px-3 py-1 text-xs font-medium transition-colors ${
+              className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
                 typeFilter === tp
-                  ? 'border-[#102544] bg-[#102544] text-white dark:border-[#facc15] dark:bg-[#facc15] dark:text-[#102544]'
-                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-[#24385c] dark:bg-[#16294b] dark:text-[#9fb0c8]'
+                  ? 'border-[#102544] bg-[#102544] text-white dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#102544]'
+                  : 'border-[#E2E8F0] bg-[#F4F7FC] text-[#172033] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-[#F1F5F9] dark:hover:bg-[#16294B]'
               }`}
             >
               {tp === 'All' ? t.common.all : tp}
@@ -182,35 +182,39 @@ export const NotificationsPage: React.FC = () => {
                 key={item.id}
                 className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center ${
                   isRead
-                    ? 'border-slate-200 bg-white/70 dark:border-[#24385c] dark:bg-[#122443]/70'
-                    : 'border-[#102544]/30 bg-white shadow-sm dark:border-[#facc15]/40 dark:bg-[#122443]'
+                    ? 'border-[#E2E8F0] bg-white/85 dark:border-[#24385C] dark:bg-[#122443]/70'
+                    : 'border-[#102544]/35 bg-white shadow-xs dark:border-[#FACC15]/40 dark:bg-[#122443]'
                 }`}
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     {!isRead && (
-                      <span className="h-2 w-2 rounded-full bg-[#facc15]" aria-hidden="true" />
+                      <span className="rounded bg-[#FACC15] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#102544]">
+                        New
+                      </span>
                     )}
-                    <span className="font-semibold text-[#102544] dark:text-[#facc15]">
+                    <span className="font-bold text-[#102544] dark:text-[#FACC15]">
                       {item.type}
                     </span>
-                    <span className="text-slate-400">·</span>
-                    <span className="text-slate-500 dark:text-[#9fb0c8]">{item.audience}</span>
-                    <span className="text-slate-400">·</span>
-                    <span className="font-mono-num text-slate-500 dark:text-[#9fb0c8]">
+                    <span className="text-[#64748B]">·</span>
+                    <span className="text-[#64748B] dark:text-[#9FB0C8]">{item.audience}</span>
+                    <span className="text-[#64748B]">·</span>
+                    <span className="font-mono-num text-[#64748B] dark:text-[#9FB0C8]">
                       {item.date}
                     </span>
                   </div>
-                  <h2 className="mt-1 font-display text-base font-bold text-slate-900 dark:text-white">
+                  <h2 className="mt-1 font-display text-base font-bold text-[#102544] dark:text-white">
                     {item.title}
                   </h2>
-                  <p className="mt-0.5 text-sm text-slate-600 dark:text-[#9fb0c8]">{item.message}</p>
+                  <p className="mt-0.5 text-sm text-[#64748B] dark:text-[#9FB0C8]">
+                    {item.message}
+                  </p>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => toggleNotifRead(item.id)}
-                  className="shrink-0 rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-[#24385c] dark:text-slate-200 dark:hover:bg-[#16294b]"
+                  className="shrink-0 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#102544] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:hover:bg-[#16294B]"
                 >
                   {isRead ? t.notifications.unread : t.common.saved.replace('d', '') === 'Save' ? 'Mark read' : '✓'}
                 </button>

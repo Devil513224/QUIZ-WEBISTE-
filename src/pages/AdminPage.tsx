@@ -1492,7 +1492,7 @@ export const AdminPage: React.FC = () => {
                       <div className="flex flex-wrap items-center gap-6">
                         <div className="flex items-center gap-3">
                           <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500 animate-pulse"
+                            className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500 ring-2 ring-emerald-500/20"
                             aria-hidden="true"
                           />
                           <div>

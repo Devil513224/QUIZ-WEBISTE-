@@ -53,24 +53,31 @@ export const MegaMockBanner: React.FC = () => {
 
   const megaTest = useMemo(() => {
     const publishedTests = state.tests.filter((tst) => tst.published !== false);
-    const flagged = publishedTests.filter((tst) => tst.isMegaMock || getScheduledTargetMs(tst.scheduledAt) !== null);
+    const flagged = publishedTests.filter(
+      (tst) => tst.isMegaMock || getScheduledTargetMs(tst.scheduledAt) !== null
+    );
 
     if (flagged.length === 0) return null;
 
-    // Prefer upcoming scheduled mega mock sorted soonest first, else latest live mega mock
     const upcoming = flagged
       .filter((tst) => {
         const ms = getScheduledTargetMs(tst.scheduledAt);
         return ms !== null && ms > nowMs;
       })
-      .sort((a, b) => (getScheduledTargetMs(a.scheduledAt) || 0) - (getScheduledTargetMs(b.scheduledAt) || 0));
+      .sort(
+        (a, b) =>
+          (getScheduledTargetMs(a.scheduledAt) || 0) -
+          (getScheduledTargetMs(b.scheduledAt) || 0)
+      );
     if (upcoming.length > 0) return upcoming[0];
     return flagged[0];
   }, [state.tests, nowMs]);
 
   const targetMs = megaTest ? getScheduledTargetMs(megaTest.scheduledAt) : null;
   const isLocked = targetMs !== null && nowMs < targetMs;
-  const isFromStore = megaTest ? state.tests.some((tst) => tst.id === megaTest.id && tst.published !== false) : false;
+  const isFromStore = megaTest
+    ? state.tests.some((tst) => tst.id === megaTest.id && tst.published !== false)
+    : false;
 
   useEffect(() => {
     if (!megaTest || targetMs === null || !isLocked) return;
@@ -95,46 +102,42 @@ export const MegaMockBanner: React.FC = () => {
   const scheduleLabel = formatScheduledDateLabel(megaTest.scheduledAt);
 
   return (
-    <section className="mx-auto max-w-7xl px-4 pt-8 sm:px-6">
-      <div className="overflow-hidden rounded-2xl border border-[#24385c] bg-[#102544] p-5 text-white shadow-lg sm:p-6">
+    <section className="mx-auto max-w-[1280px] px-4 pt-6 sm:px-6 lg:px-8">
+      <div className="rounded-2xl border border-[#1B3A6B] bg-[#102544] p-5 text-white shadow-sm sm:p-6 dark:border-[#24385C] dark:bg-[#122443]">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2.5 text-xs font-bold uppercase tracking-wide">
-              {isLocked ? (
-                <span className="inline-flex items-center gap-1.5 rounded-md bg-[#1b3a6b] px-2.5 py-1 text-[#facc15]">
-                  <CalendarClock className="h-3.5 w-3.5" />
-                  <span>Scheduled Mega Mock</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600/20 px-2.5 py-1 text-emerald-300">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>Live Now · Open for All</span>
-                </span>
-              )}
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5 text-[#FACC15]">
+                <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+                <span>{isLocked ? 'Scheduled Mega Mock' : 'Mega Mock · Live Now'}</span>
+              </span>
               {scheduleLabel && (
-                <span className="font-mono-num text-slate-300">
-                  {isLocked ? `Unlocks: ${scheduleLabel}` : `Started: ${scheduleLabel}`}
-                </span>
+                <>
+                  <span className="text-[#64748B]" aria-hidden="true">·</span>
+                  <span className="font-mono-num text-[#CBD5E1]">
+                    {isLocked ? `Unlocks ${scheduleLabel}` : `Started ${scheduleLabel}`}
+                  </span>
+                </>
               )}
             </div>
 
-            <h2 className="mt-2.5 font-display text-xl font-extrabold text-white sm:text-2xl">
+            <h2 className="mt-2 font-display text-xl font-extrabold text-white sm:text-2xl text-balance">
               {megaTest.name}
             </h2>
-            <p className="mt-1 text-sm text-[#c7d3e6]">
+            <p className="mt-1 text-sm text-[#CBD5E1]">
               {megaTest.note ||
                 'Compete with aspirants across India & West Bengal under real exam timing and negative marking.'}
             </p>
 
-            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono-num text-xs text-slate-300">
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono-num text-xs text-[#9FB0C8]">
               <span>
                 <strong className="text-white">{qCount}</strong> Questions
               </span>
-              <span>·</span>
+              <span aria-hidden="true">·</span>
               <span>
                 <strong className="text-white">{megaTest.minutes}</strong> Minutes
               </span>
-              <span>·</span>
+              <span aria-hidden="true">·</span>
               <span>
                 {megaTest.negativeMarking > 0
                   ? `-${megaTest.negativeMarking} Neg. Mark`
@@ -142,8 +145,8 @@ export const MegaMockBanner: React.FC = () => {
               </span>
               {examNames.length > 0 && (
                 <>
-                  <span>·</span>
-                  <span className="text-[#facc15]">{examNames.join(', ')}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-[#FACC15]">{examNames.join(', ')}</span>
                 </>
               )}
             </div>
@@ -151,10 +154,7 @@ export const MegaMockBanner: React.FC = () => {
 
           <div className="flex shrink-0 flex-col items-stretch gap-3 sm:items-end">
             {isLocked && parts ? (
-              <div
-                aria-live="polite"
-                className="grid grid-cols-4 gap-2 text-center"
-              >
+              <div aria-live="polite" className="grid grid-cols-4 gap-2 text-center">
                 {[
                   { label: 'Days', val: parts.days },
                   { label: 'Hrs', val: parts.hours },
@@ -163,12 +163,12 @@ export const MegaMockBanner: React.FC = () => {
                 ].map((unit) => (
                   <div
                     key={unit.label}
-                    className="min-w-[58px] rounded-xl border border-[#24385c] bg-[#0b1730] px-2.5 py-2"
+                    className="min-w-[58px] rounded-xl border border-[#24385C] bg-[#0B1730] px-2.5 py-2"
                   >
-                    <div className="font-mono-num text-xl font-extrabold text-[#facc15] sm:text-2xl">
+                    <div className="font-mono-num text-xl font-extrabold text-[#FACC15] sm:text-2xl">
                       {String(unit.val).padStart(2, '0')}
                     </div>
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <div className="text-[10px] font-medium text-[#9FB0C8]">
                       {unit.label}
                     </div>
                   </div>
@@ -180,18 +180,18 @@ export const MegaMockBanner: React.FC = () => {
               {isLocked ? (
                 <Link
                   to={isFromStore ? `/tests?start=${megaTest.id}` : '/tests?type=Mock+Test'}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[#24385c] bg-[#16294b] px-4 text-xs font-bold text-[#facc15] transition-colors hover:bg-[#1b3a6b] sm:text-sm"
+                  className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#24385C] bg-[#16294B] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1B3A6B] sm:text-sm"
                 >
-                  <Lock className="h-4 w-4" />
+                  <Lock className="h-4 w-4 text-[#FACC15]" />
                   <span>View Syllabus &amp; Countdown</span>
                 </Link>
               ) : (
                 <Link
                   to={isFromStore ? `/tests?start=${megaTest.id}` : '/tests?type=Mock+Test'}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#facc15] px-5 text-xs font-bold text-[#102544] transition-transform hover:brightness-95 sm:text-sm"
+                  className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#FACC15] px-5 text-xs font-bold text-[#102544] transition-colors hover:bg-[#EAB308] sm:text-sm"
                 >
                   <PlayCircle className="h-4 w-4" />
-                  <span>Start Mega Mock Now</span>
+                  <span>Start Mega Mock</span>
                   <ChevronRight className="h-4 w-4" />
                 </Link>
               )}

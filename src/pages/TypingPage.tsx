@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { AlertTriangle, Keyboard, RotateCcw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { TYPING_PASSAGES } from '../data/demoData';
 
@@ -128,11 +128,17 @@ export const TypingPage: React.FC = () => {
   ];
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <h1 className="font-display text-3xl font-extrabold text-slate-900 dark:text-white">
-        {t.hub.typingTitle}
-      </h1>
-      <p className="mt-1 text-sm text-slate-600 dark:text-[#9fb0c8]">{t.hub.typingSub}</p>
+    <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 lg:px-8">
+      <div className="rounded-2xl border border-[#1B3A6B] bg-[#102544] p-6 text-white shadow-sm sm:p-8">
+        <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#FACC15]">
+          <Keyboard className="h-4 w-4" />
+          <span>Skill Test Practice</span>
+        </div>
+        <h1 className="mt-1.5 font-display text-3xl font-extrabold tracking-tight">
+          {t.hub.typingTitle}
+        </h1>
+        <p className="mt-1.5 max-w-2xl text-sm text-[#CBD5E1]">{t.hub.typingSub}</p>
+      </div>
 
       <div className="mt-5 flex flex-wrap gap-2">
         {langTabs.map((item) => (
@@ -140,10 +146,10 @@ export const TypingPage: React.FC = () => {
             key={item.code}
             type="button"
             onClick={() => handleReset(item.code)}
-            className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
               lang === item.code
-                ? 'bg-[#102544] text-white dark:bg-[#facc15] dark:text-[#102544]'
-                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-[#24385c] dark:bg-[#122443] dark:text-slate-200'
+                ? 'bg-[#102544] text-white dark:bg-[#FACC15] dark:text-[#102544]'
+                : 'border border-[#E2E8F0] bg-white text-[#172033] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#122443] dark:text-[#F1F5F9] dark:hover:bg-[#16294B]'
             }`}
           >
             {item.label}
@@ -151,20 +157,20 @@ export const TypingPage: React.FC = () => {
         ))}
       </div>
 
-      <div className="mt-5 rounded-xl border border-slate-200 bg-white p-6 dark:border-[#24385c] dark:bg-[#122443]">
+      <div className="mt-5 rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs dark:border-[#24385C] dark:bg-[#122443]">
         <div
           aria-live="off"
-          className="rounded-xl bg-[#eef2f8] p-5 text-lg leading-loose tracking-wide break-words sm:text-xl dark:bg-[#16294b]"
+          className="rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] p-5 text-lg leading-loose tracking-wide break-words sm:text-xl dark:border-[#24385C] dark:bg-[#0B1730]"
         >
           {passageChars.map((ch, idx) => {
-            let cls = 'text-slate-700 dark:text-slate-300';
+            let cls = 'text-[#172033] dark:text-[#F1F5F9]';
             if (idx < typedChars.length) {
               cls =
                 typedChars[idx] === ch
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'bg-red-500/20 text-red-600 dark:text-red-400';
+                  ? 'text-[#16A36A] dark:text-emerald-400'
+                  : 'bg-[#E5484D]/20 text-[#E5484D] dark:text-red-400';
             } else if (idx === typedChars.length) {
-              cls = 'rounded bg-[#facc15] px-0.5 text-[#102544] font-semibold';
+              cls = 'rounded bg-[#FACC15] px-0.5 text-[#102544] font-bold';
             }
             return (
               <span key={idx} className={cls}>
@@ -185,7 +191,7 @@ export const TypingPage: React.FC = () => {
           spellCheck={false}
           rows={3}
           aria-label={t.hub.typingPlaceholder}
-          className="mt-4 w-full rounded-xl border-2 border-slate-200 bg-white p-4 text-base text-slate-900 focus:border-[#102544] focus:outline-none disabled:opacity-60 sm:text-lg dark:border-[#24385c] dark:bg-[#0b1730] dark:text-white dark:focus:border-[#facc15]"
+          className="mt-4 w-full rounded-xl border border-[#E2E8F0] bg-white p-4 text-base text-[#172033] focus:border-[#102544] focus:outline-none disabled:opacity-60 sm:text-lg dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:focus:border-[#FACC15]"
         />
 
         {capsLockOn && (
@@ -200,13 +206,13 @@ export const TypingPage: React.FC = () => {
         )}
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <span className="font-mono-num text-sm font-semibold text-slate-700 dark:text-slate-200">
-            {t.home.timeLeft}: <strong className="text-[#102544] dark:text-[#facc15]">{timeLeft}s</strong>
+          <span className="font-mono-num text-sm font-semibold text-[#172033] dark:text-[#F1F5F9]">
+            {t.home.timeLeft}: <strong className="text-[#102544] dark:text-[#FACC15]">{timeLeft}s</strong>
           </span>
           <button
             type="button"
             onClick={() => handleReset()}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-[#24385c] dark:text-slate-200 dark:hover:bg-[#16294b]"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold text-[#102544] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:hover:bg-[#16294B]"
           >
             <RotateCcw className="h-4 w-4" />
             <span>{t.hub.restart}</span>
@@ -223,11 +229,14 @@ export const TypingPage: React.FC = () => {
               { label: t.hub.incorrectChars, value: String(result.incorrect) },
               { label: t.tests.timeTaken, value: `${result.secondsUsed}s` },
             ].map((s) => (
-              <div key={s.label} className="rounded-xl bg-[#eef2f8] p-3.5 dark:bg-[#16294b]">
-                <div className="font-mono-num text-2xl font-bold text-slate-900 dark:text-white">
+              <div
+                key={s.label}
+                className="rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] p-3.5 dark:border-[#24385C] dark:bg-[#0B1730]"
+              >
+                <div className="font-mono-num text-2xl font-bold text-[#102544] dark:text-[#FACC15]">
                   {s.value}
                 </div>
-                <div className="text-xs text-slate-500 dark:text-[#9fb0c8]">{s.label}</div>
+                <div className="text-xs text-[#64748B] dark:text-[#9FB0C8]">{s.label}</div>
               </div>
             ))}
           </div>
@@ -235,33 +244,41 @@ export const TypingPage: React.FC = () => {
       </div>
 
       {/* Attempt History */}
-      <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 dark:border-[#24385c] dark:bg-[#122443]">
-        <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+      <div className="mt-6 rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs dark:border-[#24385C] dark:bg-[#122443]">
+        <h2 className="font-display text-lg font-bold text-[#102544] dark:text-white">
           {t.hub.attemptHistory}
         </h2>
         {state.typingHistory.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-600 dark:text-[#9fb0c8]">{t.hub.noAttempts}</p>
+          <p className="mt-2 text-sm text-[#64748B] dark:text-[#9FB0C8]">{t.hub.noAttempts}</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-200 text-xs text-slate-500 dark:border-[#24385c] dark:text-[#9fb0c8]">
+                <tr className="border-b border-[#E2E8F0] text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:border-[#24385C] dark:text-[#9FB0C8]">
                   <th className="py-2 pr-4">{t.hub.language}</th>
                   <th className="py-2 pr-4">{t.hub.wpm}</th>
                   <th className="py-2 pr-4">{t.hub.cpm}</th>
                   <th className="py-2">{t.tests.accuracy}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-[#24385c]">
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#24385C]">
                 {state.typingHistory
                   .slice(-8)
                   .reverse()
                   .map((h) => (
                     <tr key={h.id}>
-                      <td className="py-2.5 pr-4 font-medium">{h.language}</td>
-                      <td className="py-2.5 pr-4 font-mono-num font-bold">{h.wpm}</td>
-                      <td className="py-2.5 pr-4 font-mono-num">{h.cpm}</td>
-                      <td className="py-2.5 font-mono-num">{h.accuracy}%</td>
+                      <td className="py-2.5 pr-4 font-medium text-[#172033] dark:text-[#F1F5F9]">
+                        {h.language}
+                      </td>
+                      <td className="py-2.5 pr-4 font-mono-num font-bold text-[#102544] dark:text-[#FACC15]">
+                        {h.wpm}
+                      </td>
+                      <td className="py-2.5 pr-4 font-mono-num text-[#64748B] dark:text-[#9FB0C8]">
+                        {h.cpm}
+                      </td>
+                      <td className="py-2.5 font-mono-num text-[#16A36A] dark:text-emerald-400">
+                        {h.accuracy}%
+                      </td>
                     </tr>
                   ))}
               </tbody>
