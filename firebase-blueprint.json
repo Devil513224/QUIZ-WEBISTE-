@@ -466,6 +466,33 @@
         "correctCount", "answeredCount", "answers", "finished",
         "joinedAt", "updatedAt"
       ]
+    },
+    "TestAttemptRecord": {
+      "title": "TestAttemptRecord",
+      "description": "Immutable per-submission test attempt summary and wrong-question IDs for Admin Test Analytics.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "testId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "testName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "mode": { "type": "string", "enum": ["CBT", "OMR"] },
+        "score": { "type": "number" },
+        "total": { "type": "number" },
+        "correct": { "type": "number" },
+        "incorrect": { "type": "number" },
+        "unanswered": { "type": "number" },
+        "accuracy": { "type": "number" },
+        "timeUsedSec": { "type": "number" },
+        "wrongQuestionIds": { "type": "array" },
+        "attemptedQuestionIds": { "type": "array" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "testId", "testName", "mode", "score", "total",
+        "correct", "incorrect", "unanswered", "accuracy",
+        "timeUsedSec", "wrongQuestionIds", "attemptedQuestionIds", "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -572,6 +599,10 @@
     "/quizBattles/{roomId}/players/{playerUid}": {
       "schema": { "$ref": "#/entities/QuizBattlePlayer" },
       "description": "Per-player live scoreboard and answer progress inside a Quiz Battle room."
+    },
+    "/testAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/TestAttemptRecord" },
+      "description": "Append-only per-submission test attempt metrics and missed question IDs for Admin Analytics."
     }
   }
 }

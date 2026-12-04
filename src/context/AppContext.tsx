@@ -87,6 +87,7 @@ export interface TestAttempt {
   id: string;
   testId: string;
   testName: string;
+  mode?: 'CBT' | 'OMR';
   score: number;
   total: number;
   correct: number;
@@ -95,12 +96,54 @@ export interface TestAttempt {
   accuracy: number;
   timeUsedSec: number;
   date: string;
+  wrongQuestionIds?: string[];
+  attemptedQuestionIds?: string[];
+}
+
+export interface TestAnalyticsPerTest {
+  testId: string;
+  testName: string;
+  testType: string;
+  attempts: number;
+  omrAttempts: number;
+  avgScore: number;
+  avgTotal: number;
+  avgAccuracy: number;
+  avgTimeSec: number;
+  lastAttemptIso: string;
+}
+
+export interface QuestionMissStat {
+  questionId: string;
+  questionText: string;
+  subjectName: string;
+  attempts: number;
+  wrongCount: number;
+  missRate: number;
+}
+
+export interface TestAnalyticsSummary {
+  totalAttempts: number;
+  omrAttempts: number;
+  cbtAttempts: number;
+  avgAccuracy: number;
+  totalQuestionResponses: number;
+  perTest: TestAnalyticsPerTest[];
+  mostMissedQuestions: QuestionMissStat[];
+  testAttemptsRulePending: boolean;
 }
 
 export interface PlannerTask {
   id: string;
   text: string;
   done: boolean;
+}
+
+export interface StreakData {
+  currentStreak: number;
+  longestStreak: number;
+  lastActiveDate: string;
+  activeDates: string[];
 }
 
 export interface UserProfile {
@@ -171,6 +214,9 @@ export interface PersistedState {
   syllabusChecked: string[];
   typingHistory: TypingAttempt[];
   testHistory: TestAttempt[];
+  bookmarkedQuestionIds: string[];
+  mistakeQuestionIds: string[];
+  streak: StreakData;
   planner: {
     exam: string;
     date: string;
@@ -194,7 +240,9 @@ export interface PersistedState {
   favoriteVideos: string[];
   recentVideos: string[];
   affairs: CurrentAffairItem[];
+  savedAffairIds: string[];
   jobs: JobUpdateItem[];
+  savedJobIds: string[];
   notificationsList: NotificationItem[];
   typingPassages: TypingPassageItem[];
   pdfBranding: PdfBrandingConfig;
@@ -252,6 +300,14 @@ const getInitialState = (): PersistedState => {
     syllabusChecked: [],
     typingHistory: [],
     testHistory: [],
+    bookmarkedQuestionIds: [],
+    mistakeQuestionIds: [],
+    streak: {
+      currentStreak: 0,
+      longestStreak: 0,
+      lastActiveDate: '',
+      activeDates: [],
+    },
     planner: {
       exam: 'SSC',
       date: '',
@@ -288,7 +344,9 @@ const getInitialState = (): PersistedState => {
     favoriteVideos: [],
     recentVideos: [],
     affairs: INITIAL_AFFAIRS,
+    savedAffairIds: [],
     jobs: INITIAL_JOBS,
+    savedJobIds: [],
     notificationsList: INITIAL_NOTIFICATIONS.map((n) => ({
       ...n,
       docId: `nt_${n.id}`,
@@ -310,6 +368,26 @@ const getInitialState = (): PersistedState => {
         videos: Array.isArray(parsed.videos) ? parsed.videos : base.videos,
         favoriteVideos: Array.isArray(parsed.favoriteVideos) ? parsed.favoriteVideos : base.favoriteVideos,
         recentVideos: Array.isArray(parsed.recentVideos) ? parsed.recentVideos : base.recentVideos,
+        bookmarkedQuestionIds: Array.isArray(parsed.bookmarkedQuestionIds)
+          ? parsed.bookmarkedQuestionIds
+          : base.bookmarkedQuestionIds,
+        mistakeQuestionIds: Array.isArray(parsed.mistakeQuestionIds)
+          ? parsed.mistakeQuestionIds
+          : base.mistakeQuestionIds,
+        savedAffairIds: Array.isArray(parsed.savedAffairIds)
+          ? parsed.savedAffairIds
+          : base.savedAffairIds,
+        savedJobIds: Array.isArray(parsed.savedJobIds)
+          ? parsed.savedJobIds
+          : base.savedJobIds,
+        streak: parsed.streak
+          ? {
+              currentStreak: Number(parsed.streak.currentStreak || 0),
+              longestStreak: Number(parsed.streak.longestStreak || 0),
+              lastActiveDate: String(parsed.streak.lastActiveDate || ''),
+              activeDates: Array.isArray(parsed.streak.activeDates) ? parsed.streak.activeDates : [],
+            }
+          : base.streak,
         planner: { ...base.planner, ...(parsed.planner || {}) },
         notifications: { ...base.notifications, ...(parsed.notifications || {}) },
         profile: { ...base.profile, ...(parsed.profile || {}) },
@@ -322,6 +400,50 @@ const getInitialState = (): PersistedState => {
     // Ignore storage read errors
   }
   return base;
+};
+
+export const getLocalDateKey = (d = new Date()): string => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+export const computeNextStreak = (prev: StreakData, dateKey = getLocalDateKey()): StreakData => {
+  const activeSet = new Set(Array.isArray(prev.activeDates) ? prev.activeDates : []);
+  activeSet.add(dateKey);
+  const sortedDates = Array.from(activeSet).sort().slice(-60);
+
+  if (prev.lastActiveDate === dateKey) {
+    const cur = Math.max(1, prev.currentStreak || 1);
+    return {
+      currentStreak: cur,
+      longestStreak: Math.max(prev.longestStreak || 0, cur),
+      lastActiveDate: dateKey,
+      activeDates: sortedDates,
+    };
+  }
+
+  const todayDate = new Date(`${dateKey}T12:00:00`);
+  const yesterdayDate = new Date(todayDate.getTime() - 86_400_000);
+  const yesterdayKey = getLocalDateKey(yesterdayDate);
+
+  const nextCurrent = prev.lastActiveDate === yesterdayKey ? (prev.currentStreak || 0) + 1 : 1;
+  return {
+    currentStreak: nextCurrent,
+    longestStreak: Math.max(prev.longestStreak || 0, nextCurrent),
+    lastActiveDate: dateKey,
+    activeDates: sortedDates,
+  };
+};
+
+export const getEffectiveStreakCount = (streak: StreakData): number => {
+  if (!streak.lastActiveDate) return 0;
+  const todayKey = getLocalDateKey();
+  if (streak.lastActiveDate === todayKey) return Math.max(1, streak.currentStreak);
+  const yesterdayKey = getLocalDateKey(new Date(Date.now() - 86_400_000));
+  if (streak.lastActiveDate === yesterdayKey) return streak.currentStreak;
+  return 0;
 };
 
 interface AppContextValue {
@@ -348,6 +470,12 @@ interface AppContextValue {
   toggleSyllabusKey: (key: string) => void;
   addTypingAttempt: (attempt: TypingAttempt) => void;
   addTestAttempt: (attempt: TestAttempt) => void;
+  toggleBookmarkQuestion: (questionId: string) => void;
+  toggleSaveAffair: (affairId: string) => void;
+  toggleSaveJob: (jobId: string) => void;
+  removeMistakeQuestion: (questionId: string) => void;
+  clearMistakeBank: () => void;
+  recordStudyActivity: () => void;
   updatePlanner: (updater: (prev: PersistedState['planner']) => PersistedState['planner']) => void;
   toggleNotifRead: (id: number) => void;
   markAllNotifsRead: () => void;
@@ -420,6 +548,7 @@ interface AppContextValue {
     displayLabel?: string
   ) => Promise<void>;
   fetchDashboardCounts: () => Promise<DashboardCountsData>;
+  fetchTestAnalytics: () => Promise<TestAnalyticsSummary>;
   liveVisitors: LiveVisitorItem[];
   liveVisitorCount: number;
   liveVisitorsRulePending: boolean;
@@ -937,6 +1066,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const progSnap = await getDoc(doc(db, 'userProgress', user.uid));
         if (progSnap.exists()) {
           const p = progSnap.data();
+          const remotePlanner = (p.planner && typeof p.planner === 'object' ? p.planner : {}) as Record<string, unknown>;
+          const studyMeta = (
+            remotePlanner.studyMeta && typeof remotePlanner.studyMeta === 'object'
+              ? remotePlanner.studyMeta
+              : {}
+          ) as {
+            bookmarkedQuestionIds?: unknown;
+            mistakeQuestionIds?: unknown;
+            streak?: Partial<StreakData>;
+            masteredFlashcards?: unknown;
+            savedAffairIds?: unknown;
+            savedJobIds?: unknown;
+          };
+          const cleanPlanner = { ...remotePlanner };
+          delete cleanPlanner.studyMeta;
+
           setState((prev) => ({
             ...prev,
             savedMaterials: Array.isArray(p.savedMaterials) ? p.savedMaterials : prev.savedMaterials,
@@ -954,7 +1099,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             recentVideos: Array.isArray(p.recentVideos)
               ? p.recentVideos
               : prev.recentVideos,
-            planner: p.planner ? { ...prev.planner, ...p.planner } : prev.planner,
+            bookmarkedQuestionIds: Array.isArray(studyMeta.bookmarkedQuestionIds)
+              ? studyMeta.bookmarkedQuestionIds.map(String)
+              : prev.bookmarkedQuestionIds,
+            mistakeQuestionIds: Array.isArray(studyMeta.mistakeQuestionIds)
+              ? studyMeta.mistakeQuestionIds.map(String)
+              : prev.mistakeQuestionIds,
+            masteredFlashcards: Array.isArray(studyMeta.masteredFlashcards)
+              ? studyMeta.masteredFlashcards.map(String)
+              : prev.masteredFlashcards,
+            savedAffairIds: Array.isArray(studyMeta.savedAffairIds)
+              ? studyMeta.savedAffairIds.map(String)
+              : prev.savedAffairIds,
+            savedJobIds: Array.isArray(studyMeta.savedJobIds)
+              ? studyMeta.savedJobIds.map(String)
+              : prev.savedJobIds,
+            streak:
+              studyMeta.streak && typeof studyMeta.streak === 'object'
+                ? {
+                    currentStreak: Number(studyMeta.streak.currentStreak || 0),
+                    longestStreak: Number(studyMeta.streak.longestStreak || 0),
+                    lastActiveDate: String(studyMeta.streak.lastActiveDate || ''),
+                    activeDates: Array.isArray(studyMeta.streak.activeDates)
+                      ? studyMeta.streak.activeDates.map(String)
+                      : [],
+                  }
+                : prev.streak,
+            planner: p.planner ? { ...prev.planner, ...cleanPlanner } : prev.planner,
             notifications: {
               readIds: Array.isArray(p.readNotifIds)
                 ? p.readNotifIds
@@ -1775,7 +1946,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         syllabusChecked: nextState.syllabusChecked.slice(0, 500),
         typingHistory: nextState.typingHistory.slice(-100),
         testHistory: nextState.testHistory.slice(0, 100),
-        planner: nextState.planner,
+        planner: {
+          ...nextState.planner,
+          studyMeta: {
+            bookmarkedQuestionIds: (nextState.bookmarkedQuestionIds || []).slice(0, 250),
+            mistakeQuestionIds: (nextState.mistakeQuestionIds || []).slice(0, 250),
+            masteredFlashcards: (nextState.masteredFlashcards || []).slice(0, 300),
+            savedAffairIds: (nextState.savedAffairIds || []).slice(0, 200),
+            savedJobIds: (nextState.savedJobIds || []).slice(0, 200),
+            streak: nextState.streak,
+          },
+        },
         readNotifIds: nextState.notifications.readIds.slice(0, 200),
         clearedNotifIds: nextState.notifications.clearedIds.slice(0, 200),
         favoriteVideos: (nextState.favoriteVideos || []).slice(0, 200),
@@ -1864,20 +2045,107 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const toggleMasteredFlashcard = (id: string) => {
     setState((prev) => {
       const exists = prev.masteredFlashcards.includes(id);
-      return {
+      const next: PersistedState = {
         ...prev,
         masteredFlashcards: exists
           ? prev.masteredFlashcards.filter((item) => item !== id)
           : [...prev.masteredFlashcards, id],
+        streak: exists ? prev.streak : computeNextStreak(prev.streak),
       };
+      void persistProgressToFirestore(next);
+      return next;
     });
   };
 
   const resetMasteredFlashcards = () => {
-    setState((prev) => ({
-      ...prev,
-      masteredFlashcards: [],
-    }));
+    setState((prev) => {
+      const next: PersistedState = {
+        ...prev,
+        masteredFlashcards: [],
+      };
+      void persistProgressToFirestore(next);
+      return next;
+    });
+  };
+
+  const recordStudyActivity = () => {
+    const todayKey = getLocalDateKey();
+    setState((prev) => {
+      if (prev.streak.lastActiveDate === todayKey) return prev;
+      const next: PersistedState = {
+        ...prev,
+        streak: computeNextStreak(prev.streak, todayKey),
+      };
+      void persistProgressToFirestore(next);
+      return next;
+    });
+  };
+
+  const toggleBookmarkQuestion = (questionId: string) => {
+    setState((prev) => {
+      const current = prev.bookmarkedQuestionIds || [];
+      const exists = current.includes(questionId);
+      const next: PersistedState = {
+        ...prev,
+        bookmarkedQuestionIds: exists
+          ? current.filter((item) => item !== questionId)
+          : [questionId, ...current].slice(0, 250),
+      };
+      void persistProgressToFirestore(next);
+      return next;
+    });
+  };
+
+  const toggleSaveAffair = (affairId: string) => {
+    setState((prev) => {
+      const current = prev.savedAffairIds || [];
+      const exists = current.includes(affairId);
+      const next: PersistedState = {
+        ...prev,
+        savedAffairIds: exists
+          ? current.filter((item) => item !== affairId)
+          : [affairId, ...current].slice(0, 200),
+      };
+      void persistProgressToFirestore(next);
+      return next;
+    });
+  };
+
+  const toggleSaveJob = (jobId: string) => {
+    setState((prev) => {
+      const current = prev.savedJobIds || [];
+      const exists = current.includes(jobId);
+      const next: PersistedState = {
+        ...prev,
+        savedJobIds: exists
+          ? current.filter((item) => item !== jobId)
+          : [jobId, ...current].slice(0, 200),
+      };
+      void persistProgressToFirestore(next);
+      return next;
+    });
+  };
+
+  const removeMistakeQuestion = (questionId: string) => {
+    setState((prev) => {
+      const next: PersistedState = {
+        ...prev,
+        mistakeQuestionIds: (prev.mistakeQuestionIds || []).filter((id) => id !== questionId),
+      };
+      void persistProgressToFirestore(next);
+      return next;
+    });
+  };
+
+  const clearMistakeBank = () => {
+    setState((prev) => {
+      const next: PersistedState = {
+        ...prev,
+        mistakeQuestionIds: [],
+      };
+      void persistProgressToFirestore(next);
+      return next;
+    });
   };
 
   const toggleFavoriteVideo = (videoId: string) => {
@@ -1916,6 +2184,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         completedLessons: exists
           ? prev.completedLessons.filter((item) => item !== lessonKey)
           : [...prev.completedLessons, lessonKey],
+        streak: exists ? prev.streak : computeNextStreak(prev.streak),
       };
       void persistProgressToFirestore(next);
       return next;
@@ -1941,6 +2210,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const next: PersistedState = {
         ...prev,
         typingHistory: [...prev.typingHistory, attempt],
+        streak: computeNextStreak(prev.streak),
       };
       void persistProgressToFirestore(next);
       return next;
@@ -1948,14 +2218,74 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addTestAttempt = (attempt: TestAttempt) => {
+    const safeAttemptId = cleanId(attempt.id, 'att');
+    const safeTestId = cleanId(attempt.testId, 'tst');
+    const normalizedAttempt: TestAttempt = {
+      ...attempt,
+      id: safeAttemptId,
+      testId: safeTestId,
+      mode: attempt.mode === 'OMR' ? 'OMR' : 'CBT',
+      wrongQuestionIds: Array.isArray(attempt.wrongQuestionIds)
+        ? attempt.wrongQuestionIds.map((q) => String(q).slice(0, 128)).slice(0, 200)
+        : [],
+      attemptedQuestionIds: Array.isArray(attempt.attemptedQuestionIds)
+        ? attempt.attemptedQuestionIds.map((q) => String(q).slice(0, 128)).slice(0, 200)
+        : [],
+    };
     setState((prev) => {
+      const prevMistakes = prev.mistakeQuestionIds || [];
+      const wrongSet = new Set(normalizedAttempt.wrongQuestionIds || []);
+      const attemptedSet = new Set(normalizedAttempt.attemptedQuestionIds || []);
+      let nextMistakes: string[];
+      if (safeTestId === 'mistake_revision') {
+        // Remove mistakes that were answered correctly during Mistake Revision Test
+        nextMistakes = prevMistakes.filter((qid) => !attemptedSet.has(qid) || wrongSet.has(qid));
+      } else {
+        const merged = new Set<string>([...(normalizedAttempt.wrongQuestionIds || []), ...prevMistakes]);
+        nextMistakes = Array.from(merged).slice(0, 250);
+      }
+
       const next: PersistedState = {
         ...prev,
-        testHistory: [attempt, ...prev.testHistory],
+        testHistory: [normalizedAttempt, ...prev.testHistory],
+        mistakeQuestionIds: nextMistakes,
+        streak: computeNextStreak(prev.streak),
       };
       void persistProgressToFirestore(next);
       return next;
     });
+    if (isFirebaseConfigured && db) {
+      const total = Math.max(1, Math.min(500, Math.round(Number(normalizedAttempt.total) || 1)));
+      const correct = Math.max(0, Math.min(500, Math.round(Number(normalizedAttempt.correct) || 0)));
+      const incorrect = Math.max(0, Math.min(500, Math.round(Number(normalizedAttempt.incorrect) || 0)));
+      const unanswered = Math.max(0, Math.min(500, Math.round(Number(normalizedAttempt.unanswered) || 0)));
+      const accuracy = Math.max(0, Math.min(100, Math.round(Number(normalizedAttempt.accuracy) || 0)));
+      const timeUsedSec = Math.max(1, Math.min(86400, Math.round(Number(normalizedAttempt.timeUsedSec) || 1)));
+      const score = Math.max(-500, Math.min(5000, Number(normalizedAttempt.score) || 0));
+      const payload: Record<string, unknown> = {
+        id: safeAttemptId,
+        testId: safeTestId,
+        testName: (normalizedAttempt.testName || 'Test').trim().slice(0, 160) || 'Test',
+        mode: normalizedAttempt.mode === 'OMR' ? 'OMR' : 'CBT',
+        score,
+        total,
+        correct,
+        incorrect,
+        unanswered,
+        accuracy,
+        timeUsedSec,
+        wrongQuestionIds: normalizedAttempt.wrongQuestionIds || [],
+        attemptedQuestionIds: normalizedAttempt.attemptedQuestionIds || [],
+        createdAt: serverTimestamp(),
+      };
+      const currentUid = auth?.currentUser?.uid;
+      if (currentUid) {
+        payload.uid = cleanId(currentUid, 'usr');
+      }
+      void setDoc(doc(db, 'testAttempts', safeAttemptId), payload).catch(() => {
+        // Non-blocking fallback when /testAttempts rules are not yet published
+      });
+    }
   };
 
   const updatePlanner = (
@@ -3301,6 +3631,197 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [isSuperAdmin, state]);
 
+  const fetchTestAnalytics = useCallback(async (): Promise<TestAnalyticsSummary> => {
+    const attemptMap = new Map<string, TestAttempt>();
+    let testAttemptsRulePending = false;
+
+    const ingestAttempt = (raw: Partial<TestAttempt> & Record<string, unknown>, fallbackId: string) => {
+      const id = String(raw.id || fallbackId || '');
+      if (!id) return;
+      const existing = attemptMap.get(id);
+      const createdAtInfo = extractTimestampInfo(raw.createdAt);
+      const dateStr =
+        typeof raw.date === 'string' && raw.date
+          ? raw.date
+          : createdAtInfo.ms > 0
+          ? new Date(createdAtInfo.ms).toISOString()
+          : '';
+      const candidate: TestAttempt = {
+        id,
+        testId: String(raw.testId || 'custom'),
+        testName: String(raw.testName || 'Test'),
+        mode: raw.mode === 'OMR' ? 'OMR' : 'CBT',
+        score: Number(raw.score || 0),
+        total: Math.max(1, Number(raw.total || 1)),
+        correct: Math.max(0, Number(raw.correct || 0)),
+        incorrect: Math.max(0, Number(raw.incorrect || 0)),
+        unanswered: Math.max(0, Number(raw.unanswered || 0)),
+        accuracy: Math.max(0, Math.min(100, Number(raw.accuracy || 0))),
+        timeUsedSec: Math.max(0, Number(raw.timeUsedSec || 0)),
+        date: dateStr,
+        wrongQuestionIds: Array.isArray(raw.wrongQuestionIds)
+          ? raw.wrongQuestionIds.map(String)
+          : existing?.wrongQuestionIds || [],
+        attemptedQuestionIds: Array.isArray(raw.attemptedQuestionIds)
+          ? raw.attemptedQuestionIds.map(String)
+          : existing?.attemptedQuestionIds || [],
+      };
+      if (!existing || (candidate.attemptedQuestionIds?.length || 0) >= (existing.attemptedQuestionIds?.length || 0)) {
+        attemptMap.set(id, candidate);
+      }
+    };
+
+    if (isFirebaseConfigured && db && auth?.currentUser) {
+      const [attemptsRes, progressRes] = await Promise.allSettled([
+        getDocs(query(collection(db, 'testAttempts'), limit(500))),
+        getDocs(query(collection(db, 'userProgress'), limit(300))),
+      ]);
+
+      if (attemptsRes.status === 'fulfilled') {
+        attemptsRes.value.docs.forEach((d) => {
+          ingestAttempt(d.data() as Record<string, unknown>, d.id);
+        });
+      } else {
+        const msg = attemptsRes.reason instanceof Error ? attemptsRes.reason.message : String(attemptsRes.reason);
+        if (msg.includes('permission-denied') || msg.includes('Missing or insufficient permissions')) {
+          testAttemptsRulePending = true;
+        }
+      }
+
+      if (progressRes.status === 'fulfilled') {
+        progressRes.value.docs.forEach((d) => {
+          const hist = (d.data() as { testHistory?: unknown }).testHistory;
+          if (Array.isArray(hist)) {
+            hist.forEach((item, idx) => {
+              if (item && typeof item === 'object') {
+                const rec = item as Record<string, unknown>;
+                ingestAttempt(rec, `${d.id}_${idx}`);
+              }
+            });
+          }
+        });
+      }
+    }
+
+    state.testHistory.forEach((item, idx) => {
+      ingestAttempt(item as unknown as Record<string, unknown>, `local_${idx}`);
+    });
+
+    const allAttempts = Array.from(attemptMap.values());
+    const perTestMap = new Map<
+      string,
+      {
+        testId: string;
+        testName: string;
+        testType: string;
+        attempts: number;
+        omrAttempts: number;
+        scoreSum: number;
+        totalSum: number;
+        accuracySum: number;
+        timeSum: number;
+        lastAttemptIso: string;
+      }
+    >();
+
+    const questionStatMap = new Map<string, { attempts: number; wrongCount: number }>();
+    let omrAttempts = 0;
+    let accuracySum = 0;
+    let totalQuestionResponses = 0;
+
+    allAttempts.forEach((att) => {
+      if (att.mode === 'OMR') omrAttempts += 1;
+      accuracySum += att.accuracy;
+
+      const matchedTest = state.tests.find((tDef) => tDef.id === att.testId);
+      const testType =
+        att.testId === 'omr_blank'
+          ? 'Blank OMR Sheet'
+          : att.testId === 'custom'
+          ? 'Custom Practice'
+          : matchedTest?.type || 'Mock Test';
+      const bucketKey = att.testId || att.testName;
+      const cur = perTestMap.get(bucketKey) || {
+        testId: att.testId,
+        testName: matchedTest?.name || att.testName,
+        testType,
+        attempts: 0,
+        omrAttempts: 0,
+        scoreSum: 0,
+        totalSum: 0,
+        accuracySum: 0,
+        timeSum: 0,
+        lastAttemptIso: att.date || '',
+      };
+      cur.attempts += 1;
+      if (att.mode === 'OMR') cur.omrAttempts += 1;
+      cur.scoreSum += att.score;
+      cur.totalSum += att.total;
+      cur.accuracySum += att.accuracy;
+      cur.timeSum += att.timeUsedSec;
+      if (att.date && (!cur.lastAttemptIso || att.date > cur.lastAttemptIso)) {
+        cur.lastAttemptIso = att.date;
+      }
+      perTestMap.set(bucketKey, cur);
+
+      const wrongSet = new Set(att.wrongQuestionIds || []);
+      const attemptedIds =
+        att.attemptedQuestionIds && att.attemptedQuestionIds.length > 0
+          ? att.attemptedQuestionIds
+          : Array.from(wrongSet);
+
+      attemptedIds.forEach((qid) => {
+        totalQuestionResponses += 1;
+        const qs = questionStatMap.get(qid) || { attempts: 0, wrongCount: 0 };
+        qs.attempts += 1;
+        if (wrongSet.has(qid)) qs.wrongCount += 1;
+        questionStatMap.set(qid, qs);
+      });
+    });
+
+    const perTest: TestAnalyticsPerTest[] = Array.from(perTestMap.values())
+      .map((item) => ({
+        testId: item.testId,
+        testName: item.testName,
+        testType: item.testType,
+        attempts: item.attempts,
+        omrAttempts: item.omrAttempts,
+        avgScore: Number((item.scoreSum / Math.max(1, item.attempts)).toFixed(2)),
+        avgTotal: Math.round(item.totalSum / Math.max(1, item.attempts)),
+        avgAccuracy: Math.round(item.accuracySum / Math.max(1, item.attempts)),
+        avgTimeSec: Math.round(item.timeSum / Math.max(1, item.attempts)),
+        lastAttemptIso: item.lastAttemptIso,
+      }))
+      .sort((a, b) => b.attempts - a.attempts);
+
+    const mostMissedQuestions: QuestionMissStat[] = Array.from(questionStatMap.entries())
+      .filter(([, stats]) => stats.wrongCount > 0)
+      .map(([questionId, stats]) => {
+        const foundQ = state.questions.find((q) => q.id === questionId);
+        return {
+          questionId,
+          questionText: foundQ?.question || `Question (${questionId})`,
+          subjectName: foundQ?.subjectName || 'General',
+          attempts: stats.attempts,
+          wrongCount: stats.wrongCount,
+          missRate: Math.round((stats.wrongCount / Math.max(1, stats.attempts)) * 100),
+        };
+      })
+      .sort((a, b) => b.wrongCount - a.wrongCount || b.missRate - a.missRate)
+      .slice(0, 50);
+
+    return {
+      totalAttempts: allAttempts.length,
+      omrAttempts,
+      cbtAttempts: Math.max(0, allAttempts.length - omrAttempts),
+      avgAccuracy: allAttempts.length > 0 ? Math.round(accuracySum / allAttempts.length) : 0,
+      totalQuestionResponses,
+      perTest,
+      mostMissedQuestions,
+      testAttemptsRulePending,
+    };
+  }, [state.questions, state.testHistory, state.tests]);
+
   const resetDemoState = () => {
     localStorage.removeItem(STORAGE_KEY);
     setState(getInitialState());
@@ -3335,6 +3856,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toggleSyllabusKey,
         addTypingAttempt,
         addTestAttempt,
+        toggleBookmarkQuestion,
+        toggleSaveAffair,
+        toggleSaveJob,
+        removeMistakeQuestion,
+        clearMistakeBank,
+        recordStudyActivity,
         updatePlanner,
         toggleNotifRead,
         markAllNotifsRead,
@@ -3386,6 +3913,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toggleStudentStatusDoc,
         updateUserRoleDoc,
         fetchDashboardCounts,
+        fetchTestAnalytics,
         liveVisitors,
         liveVisitorCount,
         liveVisitorsRulePending,

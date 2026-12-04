@@ -394,6 +394,7 @@ export const en = {
       qb: 'Question Bank',
       quizzes: 'Quizzes',
       mocks: 'Mock Tests',
+      analytics: 'Test Analytics',
       flashcards: 'Flashcards',
       materials: 'Study Materials',
       courses: 'Courses',

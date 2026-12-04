@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  BarChart3,
   Bell,
   BookOpen,
   Briefcase,
@@ -63,6 +64,7 @@ import {
 import {
   type DashboardCountsData,
   type GenericRow,
+  type TestAnalyticsSummary,
   type UserRole,
   useApp,
 } from '../context/AppContext';
@@ -106,6 +108,7 @@ type SectionKey =
   | 'qb'
   | 'quizzes'
   | 'mocks'
+  | 'analytics'
   | 'flashcards'
   | 'materials'
   | 'courses'
@@ -185,6 +188,7 @@ const SECTION_GUIDE: Record<SectionKey, string> = {
   qb: 'Create single or bulk MCQs in English, Bengali, or Hindi for quizzes and mock tests.',
   quizzes: 'Manage Daily Quizzes. Students see published quizzes immediately on the Quizzes page.',
   mocks: 'Manage full-length Mock Tests, Sectional Tests, Previous-Year Papers, and scheduled Mega Live Mocks.',
+  analytics: 'Analyze how many times each Mock Test or Quiz was taken (CBT vs OMR) and spot the most missed questions.',
   flashcards: 'Create and edit one-tap Quick Revision Flashcards for GK, Polity, History, Science, and Computer.',
   materials: 'Upload PDF study notes or attach external PDF links for students to read and save.',
   courses: 'Create free video/lesson courses and manage their lesson checklists.',
@@ -250,6 +254,7 @@ export const AdminPage: React.FC = () => {
     toggleStudentStatusDoc,
     updateUserRoleDoc,
     fetchDashboardCounts,
+    fetchTestAnalytics,
     liveVisitors,
     liveVisitorCount,
     liveVisitorsRulePending,
@@ -278,6 +283,10 @@ export const AdminPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const [dashboardCounts, setDashboardCounts] = useState<DashboardCountsData | null>(null);
   const [countsLoading, setCountsLoading] = useState(false);
+  const [analyticsData, setAnalyticsData] = useState<TestAnalyticsSummary | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsSearch, setAnalyticsSearch] = useState('');
+  const [analyticsTab, setAnalyticsTab] = useState<'tests' | 'questions'>('tests');
   const [roleUpdatingUid, setRoleUpdatingUid] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [adminEmail, setAdminEmail] = useState('');
@@ -357,6 +366,21 @@ export const AdminPage: React.FC = () => {
     if (!authReady || !isAdmin || section !== 'dash') return;
     void loadDashboardCounts();
   }, [authReady, isAdmin, isSuperAdmin, section]);
+
+  const loadTestAnalytics = async () => {
+    setAnalyticsLoading(true);
+    try {
+      const summary = await fetchTestAnalytics();
+      setAnalyticsData(summary);
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!authReady || !isAdmin || section !== 'analytics') return;
+    void loadTestAnalytics();
+  }, [authReady, isAdmin, section]);
 
   // Modals
   const [deleteTarget, setDeleteTarget] = useState<{
@@ -905,6 +929,11 @@ export const AdminPage: React.FC = () => {
           label: t.admin.sections.mocks,
           icon: <ClipboardList className="h-4 w-4" />,
           count: mockTestCount,
+        },
+        {
+          key: 'analytics',
+          label: t.admin.sections.analytics,
+          icon: <BarChart3 className="h-4 w-4" />,
         },
         {
           key: 'qb',
@@ -1753,6 +1782,12 @@ export const AdminPage: React.FC = () => {
                       title: 'Mock Tests',
                       hint: 'Full & sectional exams',
                       stat: `${mockTestCount} tests`,
+                    },
+                    {
+                      key: 'analytics' as SectionKey,
+                      title: 'Test Analytics',
+                      hint: 'Attempts & missed Qs',
+                      stat: analyticsData ? `${analyticsData.totalAttempts} runs` : 'View stats',
                     },
                     {
                       key: 'courses' as SectionKey,
@@ -2628,6 +2663,346 @@ export const AdminPage: React.FC = () => {
                 )}
 
                 <PaginationBar page={safePage} totalPages={totalPages} totalCount={totalCount} onPageChange={setPage} />
+              </div>
+            );
+          })()}
+
+          {/* 4A-2. TEST & QUESTION ANALYTICS */}
+          {section === 'analytics' && (() => {
+            const q = analyticsSearch.trim().toLowerCase();
+            const perTestRows = (analyticsData?.perTest || []).filter(
+              (row) =>
+                !q ||
+                row.testName.toLowerCase().includes(q) ||
+                row.testType.toLowerCase().includes(q)
+            );
+            const missedRows = (analyticsData?.mostMissedQuestions || []).filter(
+              (row) =>
+                !q ||
+                row.questionText.toLowerCase().includes(q) ||
+                row.subjectName.toLowerCase().includes(q)
+            );
+            const topMissRate =
+              analyticsData && analyticsData.mostMissedQuestions.length > 0
+                ? analyticsData.mostMissedQuestions[0].missRate
+                : 0;
+            const chartTests = (analyticsData?.perTest || []).slice(0, 8).map((row) => ({
+              name: row.testName.length > 20 ? `${row.testName.slice(0, 18)}…` : row.testName,
+              attempts: row.attempts,
+              avgAccuracy: row.avgAccuracy,
+            }));
+            const formatDuration = (sec: number) => {
+              if (!sec || sec <= 0) return '—';
+              const m = Math.floor(sec / 60);
+              const s = sec % 60;
+              return m > 0 ? `${m}m ${s}s` : `${s}s`;
+            };
+
+            return (
+              <div className="space-y-5">
+                {analyticsData?.testAttemptsRulePending && (
+                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs font-medium text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <div>
+                      <strong>Firestore rule publish pending:</strong> Publish the updated{' '}
+                      <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-[11px] dark:bg-amber-900/50">
+                        testAttempts
+                      </code>{' '}
+                      rule in Firebase Console to capture anonymous/guest test runs. Signed-in student attempts are already loaded below from user progress.
+                    </div>
+                  </div>
+                )}
+
+                {/* Top Controls */}
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <SearchBar
+                      value={analyticsSearch}
+                      onChange={setAnalyticsSearch}
+                    />
+                    <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-[#24385c] dark:bg-[#122443]">
+                      <button
+                        type="button"
+                        onClick={() => setAnalyticsTab('tests')}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                          analyticsTab === 'tests'
+                            ? 'bg-[#102544] text-white dark:bg-[#facc15] dark:text-[#102544]'
+                            : 'text-slate-600 hover:text-slate-900 dark:text-[#9fb0c8] dark:hover:text-white'
+                        }`}
+                      >
+                        Attempts by Test ({perTestRows.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAnalyticsTab('questions')}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                          analyticsTab === 'questions'
+                            ? 'bg-[#102544] text-white dark:bg-[#facc15] dark:text-[#102544]'
+                            : 'text-slate-600 hover:text-slate-900 dark:text-[#9fb0c8] dark:hover:text-white'
+                        }`}
+                      >
+                        Most Missed Qs ({missedRows.length})
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={analyticsLoading}
+                    onClick={() => void loadTestAnalytics()}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-[#102544] hover:bg-slate-50 disabled:opacity-60 dark:border-[#24385c] dark:bg-[#122443] dark:text-[#facc15] dark:hover:bg-[#16294b]"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${analyticsLoading ? 'animate-spin' : ''}`} />
+                    <span>{analyticsLoading ? 'Refreshing…' : 'Refresh Analytics'}</span>
+                  </button>
+                </div>
+
+                {/* KPI Strip */}
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-[#24385c] dark:bg-[#122443]">
+                    <div className="text-xs text-slate-500 dark:text-[#9fb0c8]">Total Test Attempts</div>
+                    <div className="mt-1 font-mono-num text-2xl font-extrabold text-slate-900 dark:text-white">
+                      {analyticsLoading && !analyticsData ? '…' : (analyticsData?.totalAttempts ?? 0).toLocaleString()}
+                    </div>
+                    <div className="mt-1 font-mono-num text-[11px] text-slate-500 dark:text-[#9fb0c8]">
+                      {analyticsData
+                        ? `${analyticsData.cbtAttempts} CBT · ${analyticsData.omrAttempts} OMR`
+                        : 'Loading split…'}
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-[#24385c] dark:bg-[#122443]">
+                    <div className="text-xs text-slate-500 dark:text-[#9fb0c8]">Overall Avg Accuracy</div>
+                    <div className="mt-1 font-mono-num text-2xl font-extrabold text-emerald-700 dark:text-emerald-400">
+                      {analyticsLoading && !analyticsData ? '…' : `${analyticsData?.avgAccuracy ?? 0}%`}
+                    </div>
+                    <div className="mt-1 font-mono-num text-[11px] text-slate-500 dark:text-[#9fb0c8]">
+                      Across {analyticsData?.perTest.length ?? 0} active tests
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-[#24385c] dark:bg-[#122443]">
+                    <div className="text-xs text-slate-500 dark:text-[#9fb0c8]">Question Responses</div>
+                    <div className="mt-1 font-mono-num text-2xl font-extrabold text-slate-900 dark:text-white">
+                      {analyticsLoading && !analyticsData
+                        ? '…'
+                        : (analyticsData?.totalQuestionResponses ?? 0).toLocaleString()}
+                    </div>
+                    <div className="mt-1 text-[11px] text-slate-500 dark:text-[#9fb0c8]">
+                      Tracked per-question answers
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-[#24385c] dark:bg-[#122443]">
+                    <div className="text-xs text-slate-500 dark:text-[#9fb0c8]">Highest Q Miss Rate</div>
+                    <div className="mt-1 font-mono-num text-2xl font-extrabold text-rose-700 dark:text-rose-400">
+                      {analyticsLoading && !analyticsData ? '…' : `${topMissRate}%`}
+                    </div>
+                    <div className="mt-1 font-mono-num text-[11px] text-slate-500 dark:text-[#9fb0c8]">
+                      {analyticsData?.mostMissedQuestions.length ?? 0} tracked questions
+                    </div>
+                  </div>
+                </div>
+
+                {analyticsLoading && !analyticsData ? (
+                  <LoadingState message="Aggregating test attempts & question miss rates…" />
+                ) : (
+                  <>
+                    {/* Chart Overview */}
+                    {chartTests.length > 0 && analyticsTab === 'tests' && (
+                      <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-[#24385c] dark:bg-[#122443]">
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                          <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
+                            Top Tests — Attempts &amp; Avg Accuracy (%)
+                          </h2>
+                          <span className="text-xs text-slate-500 dark:text-[#9fb0c8]">
+                            Top {chartTests.length} tests by attempt volume
+                          </span>
+                        </div>
+                        <div className="h-64 w-full">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={chartTests}>
+                              <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+                              <XAxis dataKey="name" tick={{ fill: tickColor, fontSize: 11 }} />
+                              <YAxis allowDecimals={false} tick={{ fill: tickColor, fontSize: 12 }} />
+                              <Tooltip
+                                contentStyle={{
+                                  backgroundColor: isDark ? '#122443' : '#ffffff',
+                                  borderColor: gridColor,
+                                  color: isDark ? '#f1f5f9' : '#0f172a',
+                                  borderRadius: 12,
+                                }}
+                              />
+                              <Legend wrapperStyle={{ fontSize: 12 }} />
+                              <Bar
+                                dataKey="attempts"
+                                name="Attempts"
+                                fill={isDark ? '#facc15' : '#102544'}
+                                radius={[4, 4, 0, 0]}
+                              />
+                              <Bar
+                                dataKey="avgAccuracy"
+                                name="Avg Accuracy %"
+                                fill={isDark ? '#34d399' : '#15803d'}
+                                radius={[4, 4, 0, 0]}
+                              />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Tab 1: Per-Test Attempt Breakdown */}
+                    {analyticsTab === 'tests' && (
+                      perTestRows.length === 0 ? (
+                        <EmptyState
+                          title="No test attempt data found"
+                          subtitle="Once students submit Mock Tests, Daily Quizzes, or OMR Sheets, attempt counts and accuracy appear here."
+                          onReset={() => setAnalyticsSearch('')}
+                        />
+                      ) : (
+                        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-[#24385c] dark:bg-[#122443]">
+                          <table className="w-full text-left text-sm">
+                            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500 dark:border-[#24385c] dark:bg-[#16294b] dark:text-[#9fb0c8]">
+                              <tr>
+                                <th className="px-4 py-3">Test / Quiz Name</th>
+                                <th className="px-4 py-3">Type</th>
+                                <th className="px-4 py-3 text-right">Attempts</th>
+                                <th className="px-4 py-3 text-right">OMR Runs</th>
+                                <th className="px-4 py-3 text-right">Avg Score</th>
+                                <th className="px-4 py-3 text-right">Avg Accuracy</th>
+                                <th className="px-4 py-3 text-right">Avg Time</th>
+                                <th className="px-4 py-3 text-right">Last Attempt</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-200 dark:divide-[#24385c]">
+                              {perTestRows.map((row) => (
+                                <tr key={row.testId}>
+                                  <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">
+                                    {row.testName}
+                                  </td>
+                                  <td className="px-4 py-3 text-xs font-medium text-slate-600 dark:text-[#9fb0c8]">
+                                    {row.testType}
+                                  </td>
+                                  <td className="px-4 py-3 text-right font-mono-num font-bold text-[#102544] dark:text-[#facc15]">
+                                    {row.attempts}
+                                  </td>
+                                  <td className="px-4 py-3 text-right font-mono-num text-slate-600 dark:text-[#9fb0c8]">
+                                    {row.omrAttempts}
+                                  </td>
+                                  <td className="px-4 py-3 text-right font-mono-num text-slate-800 dark:text-slate-100">
+                                    {row.avgScore} / {row.avgTotal}
+                                  </td>
+                                  <td className="px-4 py-3 text-right font-mono-num font-semibold">
+                                    <span
+                                      className={
+                                        row.avgAccuracy >= 65
+                                          ? 'text-emerald-700 dark:text-emerald-400'
+                                          : row.avgAccuracy >= 40
+                                          ? 'text-amber-700 dark:text-amber-300'
+                                          : 'text-rose-700 dark:text-rose-400'
+                                      }
+                                    >
+                                      {row.avgAccuracy}%
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3 text-right font-mono-num text-xs text-slate-600 dark:text-[#9fb0c8]">
+                                    {formatDuration(row.avgTimeSec)}
+                                  </td>
+                                  <td className="px-4 py-3 text-right font-mono-num text-xs text-slate-500 dark:text-[#9fb0c8]">
+                                    {row.lastAttemptIso
+                                      ? new Date(row.lastAttemptIso).toLocaleDateString('en-IN', {
+                                          day: '2-digit',
+                                          month: 'short',
+                                          year: 'numeric',
+                                        })
+                                      : '—'}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )
+                    )}
+
+                    {/* Tab 2: Most Missed Questions */}
+                    {analyticsTab === 'questions' && (
+                      missedRows.length === 0 ? (
+                        <EmptyState
+                          title="No question-level miss stats yet"
+                          subtitle="Question miss rates are recorded automatically whenever students complete new tests."
+                          onReset={() => setAnalyticsSearch('')}
+                        />
+                      ) : (
+                        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-[#24385c] dark:bg-[#122443]">
+                          <table className="w-full text-left text-sm">
+                            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500 dark:border-[#24385c] dark:bg-[#16294b] dark:text-[#9fb0c8]">
+                              <tr>
+                                <th className="px-4 py-3">Question</th>
+                                <th className="px-4 py-3">Subject</th>
+                                <th className="px-4 py-3 text-right">Attempted</th>
+                                <th className="px-4 py-3 text-right">Wrong</th>
+                                <th className="px-4 py-3 text-right">Miss Rate</th>
+                                <th className="px-4 py-3 text-right">{t.common.actions}</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-200 dark:divide-[#24385c]">
+                              {missedRows.map((qStat) => {
+                                const matchedQ = state.questions.find((item) => item.id === qStat.questionId);
+                                return (
+                                  <tr key={qStat.questionId}>
+                                    <td className="max-w-md px-4 py-3">
+                                      <div className="line-clamp-2 font-medium text-slate-900 dark:text-white">
+                                        {qStat.questionText}
+                                      </div>
+                                    </td>
+                                    <td className="px-4 py-3 text-xs text-slate-600 dark:text-[#9fb0c8]">
+                                      {qStat.subjectName}
+                                    </td>
+                                    <td className="px-4 py-3 text-right font-mono-num text-slate-700 dark:text-slate-200">
+                                      {qStat.attempts}
+                                    </td>
+                                    <td className="px-4 py-3 text-right font-mono-num font-bold text-rose-700 dark:text-rose-400">
+                                      {qStat.wrongCount}
+                                    </td>
+                                    <td className="px-4 py-3 text-right font-mono-num font-bold">
+                                      <span
+                                        className={
+                                          qStat.missRate >= 65
+                                            ? 'text-rose-700 dark:text-rose-400'
+                                            : qStat.missRate >= 40
+                                            ? 'text-amber-700 dark:text-amber-300'
+                                            : 'text-slate-700 dark:text-slate-200'
+                                        }
+                                      >
+                                        {qStat.missRate}%
+                                      </span>
+                                    </td>
+                                    <td className="px-4 py-3 text-right">
+                                      {matchedQ ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => setQbModal({ mode: 'edit', item: { ...matchedQ } })}
+                                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-[#102544] hover:bg-slate-100 dark:border-[#24385c] dark:text-[#facc15] dark:hover:bg-[#16294b]"
+                                        >
+                                          <Edit3 className="h-3.5 w-3.5" />
+                                          <span>Edit Q</span>
+                                        </button>
+                                      ) : (
+                                        <span className="text-xs text-slate-400">—</span>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )
+                    )}
+                  </>
+                )}
               </div>
             );
           })()}

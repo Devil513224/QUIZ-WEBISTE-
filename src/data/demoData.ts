@@ -998,6 +998,138 @@ export const LEADERBOARD_DATA: Record<'Daily' | 'Weekly' | 'Monthly', Array<{ na
   ],
 };
 
+export interface ExamCutoffPreset {
+  id: string;
+  label: string;
+  examIds: string[];
+  yearLabel: string;
+  cutoffsPct: {
+    UR: number;
+    OBC: number;
+    SC: number;
+    ST: number;
+  };
+  note: string;
+}
+
+export const EXAM_CUTOFF_PRESETS: ExamCutoffPreset[] = [
+  {
+    id: 'wbcs',
+    label: 'WBCS Prelims',
+    examIds: ['wb', 'state-psc'],
+    yearLabel: 'Prev. Year Trend (UR ~130/200)',
+    cutoffsPct: { UR: 65, OBC: 61, SC: 56, ST: 48 },
+    note: 'Reference based on WBCS Prelims General Studies qualifying trend.',
+  },
+  {
+    id: 'wbp',
+    label: 'WBP Constable / SI',
+    examIds: ['police', 'wb'],
+    yearLabel: 'Prev. Year Trend (56%)',
+    cutoffsPct: { UR: 56, OBC: 52, SC: 47, ST: 40 },
+    note: 'Reference based on West Bengal Police Prelims & Final written benchmarks.',
+  },
+  {
+    id: 'ssc',
+    label: 'SSC CGL / CHSL Tier-1',
+    examIds: ['ssc'],
+    yearLabel: 'Prev. Year Trend (72%)',
+    cutoffsPct: { UR: 72, OBC: 68, SC: 60, ST: 54 },
+    note: 'Normalized Tier-1 reference score across major SSC shifts.',
+  },
+  {
+    id: 'railway',
+    label: 'RRB NTPC / Group D',
+    examIds: ['railway'],
+    yearLabel: 'Prev. Year Trend (70%)',
+    cutoffsPct: { UR: 70, OBC: 65, SC: 58, ST: 50 },
+    note: 'CBT-1 normalized qualifying benchmark across major RRB zones.',
+  },
+  {
+    id: 'banking',
+    label: 'IBPS / SBI Prelims',
+    examIds: ['banking', 'computer'],
+    yearLabel: 'Prev. Year Trend (74%)',
+    cutoffsPct: { UR: 74, OBC: 70, SC: 63, ST: 56 },
+    note: 'Competitive high-speed Prelims cutoff benchmark.',
+  },
+  {
+    id: 'upsc',
+    label: 'UPSC / Defence / TET',
+    examIds: ['upsc', 'defence', 'teaching'],
+    yearLabel: 'Prev. Year Trend (60%)',
+    cutoffsPct: { UR: 60, OBC: 56, SC: 51, ST: 46 },
+    note: 'Standard qualifying reference for GS & Eligibility exams.',
+  },
+];
+
+export interface BadgeDefinition {
+  id: string;
+  title: string;
+  description: string;
+  metric: 'tests' | 'streak' | 'questions' | 'accuracy' | 'wpm' | 'flashcards' | 'savedQ';
+  target: number;
+}
+
+export const BADGE_DEFINITIONS: BadgeDefinition[] = [
+  {
+    id: 'first_test',
+    title: 'Quick Starter',
+    description: 'Complete your 1st Quiz or Mock Test',
+    metric: 'tests',
+    target: 1,
+  },
+  {
+    id: 'streak_3',
+    title: '3-Day Spark',
+    description: 'Study 3 consecutive days',
+    metric: 'streak',
+    target: 3,
+  },
+  {
+    id: 'streak_7',
+    title: '7-Day Streak',
+    description: 'Maintain a 7-day daily streak',
+    metric: 'streak',
+    target: 7,
+  },
+  {
+    id: 'q_100',
+    title: '100 Questions',
+    description: 'Attempt 100+ MCQ questions',
+    metric: 'questions',
+    target: 100,
+  },
+  {
+    id: 'acc_80',
+    title: 'Accuracy Ace',
+    description: 'Score 80%+ accuracy in a test',
+    metric: 'accuracy',
+    target: 80,
+  },
+  {
+    id: 'wpm_35',
+    title: 'Speed Typist',
+    description: 'Reach 35+ WPM in typing test',
+    metric: 'wpm',
+    target: 35,
+  },
+  {
+    id: 'fc_10',
+    title: 'Flashcard Master',
+    description: 'Master 10+ revision flashcards',
+    metric: 'flashcards',
+    target: 10,
+  },
+  {
+    id: 'rev_5',
+    title: 'Revision Pro',
+    description: 'Bookmark or review 5+ tricky Qs',
+    metric: 'savedQ',
+    target: 5,
+  },
+];
+
 export const ACHIEVEMENT_BADGES = ['Quick starter', '7-day streak', '100 questions', 'Top 10'];
 
 export const INITIAL_NOTIFICATIONS: NotificationItem[] = [

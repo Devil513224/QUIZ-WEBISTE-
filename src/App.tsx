@@ -1,59 +1,84 @@
-import { Suspense, lazy } from 'react';
+import { type ComponentType, Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import { HomePage } from './pages/HomePage';
 
-const ExamsPage = lazy(() =>
+function lazyWithRetry<T extends ComponentType<any>>(
+  factory: () => Promise<{ default: T }>
+) {
+  return lazy(async () => {
+    const retryKey = 'ltg_lazy_chunk_retried';
+    try {
+      const mod = await factory();
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.removeItem(retryKey);
+      }
+      return mod;
+    } catch (error) {
+      if (typeof window !== 'undefined' && !window.sessionStorage.getItem(retryKey)) {
+        window.sessionStorage.setItem(retryKey, '1');
+        window.location.reload();
+        return new Promise<{ default: T }>(() => {});
+      }
+      throw error;
+    }
+  });
+}
+
+const ExamsPage = lazyWithRetry(() =>
   import('./pages/ExamsPage').then((m) => ({ default: m.ExamsPage }))
 );
-const TestsPage = lazy(() =>
+const TestsPage = lazyWithRetry(() =>
   import('./pages/TestsPage').then((m) => ({ default: m.TestsPage }))
 );
-const MaterialsPage = lazy(() =>
+const MaterialsPage = lazyWithRetry(() =>
   import('./pages/MaterialsPage').then((m) => ({ default: m.MaterialsPage }))
 );
-const CoursesPage = lazy(() =>
+const CoursesPage = lazyWithRetry(() =>
   import('./pages/CoursesPage').then((m) => ({ default: m.CoursesPage }))
 );
-const VideosPage = lazy(() =>
+const VideosPage = lazyWithRetry(() =>
   import('./pages/VideosPage').then((m) => ({ default: m.VideosPage }))
 );
-const FlashcardsPage = lazy(() =>
+const FlashcardsPage = lazyWithRetry(() =>
   import('./pages/FlashcardsPage').then((m) => ({ default: m.FlashcardsPage }))
 );
-const BattlePage = lazy(() =>
+const BattlePage = lazyWithRetry(() =>
   import('./pages/BattlePage').then((m) => ({ default: m.BattlePage }))
 );
-const TypingPage = lazy(() =>
+const TypingPage = lazyWithRetry(() =>
   import('./pages/TypingPage').then((m) => ({ default: m.TypingPage }))
 );
-const AboutPage = lazy(() =>
+const AboutPage = lazyWithRetry(() =>
   import('./pages/UpdatesPages').then((m) => ({ default: m.AboutPage }))
 );
-const CurrentAffairsPage = lazy(() =>
+const CurrentAffairsPage = lazyWithRetry(() =>
   import('./pages/UpdatesPages').then((m) => ({ default: m.CurrentAffairsPage }))
 );
-const JobsPage = lazy(() =>
+const JobsPage = lazyWithRetry(() =>
   import('./pages/UpdatesPages').then((m) => ({ default: m.JobsPage }))
 );
-const LeaderboardPage = lazy(() =>
+const LeaderboardPage = lazyWithRetry(() =>
   import('./pages/UpdatesPages').then((m) => ({ default: m.LeaderboardPage }))
 );
-const PlannerPage = lazy(() =>
+const PlannerPage = lazyWithRetry(() =>
   import('./pages/UpdatesPages').then((m) => ({ default: m.PlannerPage }))
 );
-const NotificationsPage = lazy(() =>
+const NotificationsPage = lazyWithRetry(() =>
   import('./pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage }))
 );
-const DashboardPage = lazy(() =>
+const DashboardPage = lazyWithRetry(() =>
   import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
 );
-const AccountPage = lazy(() =>
+const SavedPage = lazyWithRetry(() =>
+  import('./pages/SavedPage').then((m) => ({ default: m.SavedPage }))
+);
+const AccountPage = lazyWithRetry(() =>
   import('./pages/AccountPage').then((m) => ({ default: m.AccountPage }))
 );
-const AdminPage = lazy(() =>
+const AdminPage = lazyWithRetry(() =>
   import('./pages/AdminPage').then((m) => ({ default: m.AdminPage }))
 );
 
@@ -97,6 +122,8 @@ export default function App() {
                 <Route path="/about" element={<AboutPage />} />
                 <Route path="/notifications" element={<NotificationsPage />} />
                 <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/saved" element={<SavedPage />} />
+                <Route path="/bookmarks" element={<Navigate to="/saved" replace />} />
                 <Route path="/account" element={<AccountPage />} />
                 <Route path="/login" element={<AccountPage />} />
                 <Route path="/register" element={<AccountPage />} />
@@ -109,6 +136,7 @@ export default function App() {
                 <Route path="/admin/quizzes" element={<Navigate to="/admin?section=tests&type=Daily%20Quiz" replace />} />
                 <Route path="/admin/mocks" element={<Navigate to="/admin?section=tests&type=Mock%20Test" replace />} />
                 <Route path="/admin/mock-tests" element={<Navigate to="/admin?section=tests&type=Mock%20Test" replace />} />
+                <Route path="/admin/analytics" element={<Navigate to="/admin?section=analytics" replace />} />
                 <Route path="/admin/materials" element={<Navigate to="/admin?section=materials" replace />} />
                 <Route path="/admin/courses" element={<Navigate to="/admin?section=courses" replace />} />
                 <Route path="/admin/videos" element={<Navigate to="/admin?section=videos" replace />} />

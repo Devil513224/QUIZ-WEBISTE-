@@ -16,7 +16,13 @@ import { EmptyState } from '../components/CommonUI';
 import type { FlashcardItem } from '../data/demoData';
 
 export const FlashcardsPage: React.FC = () => {
-  const { state, toggleMasteredFlashcard, resetMasteredFlashcards, showToast } = useApp();
+  const {
+    state,
+    toggleMasteredFlashcard,
+    resetMasteredFlashcards,
+    recordStudyActivity,
+    showToast,
+  } = useApp();
 
   const publishedCards = useMemo(
     () => state.flashcards.filter((fc) => fc.published !== false),
@@ -277,7 +283,12 @@ export const FlashcardsPage: React.FC = () => {
           {/* Interactive Flip Card */}
           <button
             type="button"
-            onClick={() => setIsFlipped((prev) => !prev)}
+            onClick={() =>
+              setIsFlipped((prev) => {
+                if (!prev) recordStudyActivity();
+                return !prev;
+              })
+            }
             aria-label={isFlipped ? 'Showing answer, click to show question' : 'Showing question, click to reveal answer'}
             className={`group relative flex min-h-[270px] w-full cursor-pointer flex-col justify-between rounded-2xl border-2 p-6 text-left shadow-xs transition-all sm:p-8 ${
               isFlipped

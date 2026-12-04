@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
+  Bookmark,
   BookOpen,
   Briefcase,
   CalendarDays,
@@ -149,6 +150,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       { to: '/jobs', label: t.nav.jobs, desc: 'Govt job alerts & official portals', icon: Briefcase },
       { to: '/planner', label: t.nav.planner, desc: 'Daily study targets & checklist', icon: CalendarDays },
       { to: '/leaderboard', label: t.nav.leaderboard, desc: 'Weekly aspirant ranking table', icon: Trophy },
+      { to: '/saved', label: 'Saved Bookmarks', desc: 'Saved PDFs, questions, videos & jobs', icon: Bookmark },
       { to: '/dashboard', label: t.nav.dashboard, desc: 'Accuracy chart & test history', icon: LayoutDashboard },
       { to: '/about', label: t.nav.about, desc: 'Mission & platform information', icon: Info },
       ...(isAdmin

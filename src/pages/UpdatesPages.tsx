@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Award,
+  Bookmark,
   Briefcase,
   Calendar,
   Check,
@@ -22,9 +23,10 @@ import { ACHIEVEMENT_BADGES, EXAM_CATEGORIES, LEADERBOARD_DATA, LOGO_URL } from 
 /* 1. CURRENT AFFAIRS PAGE                                                    */
 /* -------------------------------------------------------------------------- */
 export const CurrentAffairsPage: React.FC = () => {
-  const { state, t } = useApp();
+  const { state, t, toggleSaveAffair, showToast } = useApp();
   const [period, setPeriod] = useState<'Daily' | 'Weekly' | 'Monthly'>('Daily');
   const [category, setCategory] = useState<string>('All');
+  const [savedOnly, setSavedOnly] = useState(false);
   const [query, setQuery] = useState('');
 
   const categories = useMemo(() => {
@@ -32,9 +34,15 @@ export const CurrentAffairsPage: React.FC = () => {
     return ['All', ...unique];
   }, [state.affairs]);
 
+  const savedAffairCount = useMemo(
+    () => state.affairs.filter((a) => a.published && (state.savedAffairIds || []).includes(a.id)).length,
+    [state.affairs, state.savedAffairIds]
+  );
+
   const filtered = state.affairs.filter((item) => {
     if (!item.published) return false;
-    const matchPeriod = item.period === period;
+    if (savedOnly && !(state.savedAffairIds || []).includes(item.id)) return false;
+    const matchPeriod = savedOnly ? true : item.period === period;
     const matchCat = category === 'All' || item.category === category;
     const matchQ =
       !query.trim() ||
@@ -106,6 +114,20 @@ export const CurrentAffairsPage: React.FC = () => {
               {cat === 'All' ? t.common.all : cat}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setSavedOnly((prev) => !prev)}
+            aria-pressed={savedOnly}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+              savedOnly
+                ? 'border-[#102544] bg-[#102544] text-[#FACC15] dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#102544]'
+                : 'border-[#E2E8F0] bg-white text-[#172033] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#122443] dark:text-[#F1F5F9] dark:hover:bg-[#16294B]'
+            }`}
+          >
+            <Bookmark className={`h-3.5 w-3.5 ${savedOnly ? 'fill-current' : ''}`} />
+            <span>Saved</span>
+            <span className="font-mono-num">({savedAffairCount})</span>
+          </button>
         </div>
 
         <div className="relative w-full sm:w-72">
@@ -124,37 +146,59 @@ export const CurrentAffairsPage: React.FC = () => {
         <EmptyState
           onReset={() => {
             setCategory('All');
+            setSavedOnly(false);
             setQuery('');
           }}
         />
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          {filtered.map((item) => (
-            <article
-              key={item.id}
-              className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs transition-colors hover:border-[#102544]/40 dark:border-[#24385C] dark:bg-[#122443] dark:hover:border-[#FACC15]/40"
-            >
-              <div>
-                <div className="mb-2 flex items-center justify-between gap-2 text-xs">
-                  <span className="font-bold text-[#102544] dark:text-[#FACC15]">
-                    {item.category}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <DemoLabel text={t.common.sample} />
-                    <span className="font-mono-num text-[#64748B] dark:text-[#9FB0C8]">
-                      {item.date}
+          {filtered.map((item) => {
+            const isSaved = (state.savedAffairIds || []).includes(item.id);
+            return (
+              <article
+                key={item.id}
+                className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs transition-colors hover:border-[#102544]/40 dark:border-[#24385C] dark:bg-[#122443] dark:hover:border-[#FACC15]/40"
+              >
+                <div>
+                  <div className="mb-2 flex items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-[#102544] dark:text-[#FACC15]">
+                      {item.category}
                     </span>
+                    <div className="flex items-center gap-2">
+                      <DemoLabel text={t.common.sample} />
+                      <span className="font-mono-num text-[#64748B] dark:text-[#9FB0C8]">
+                        {item.date}
+                      </span>
+                    </div>
                   </div>
+                  <h2 className="font-display text-lg font-bold text-[#102544] dark:text-white">
+                    {item.title}
+                  </h2>
+                  <p className="mt-2 text-sm leading-relaxed text-[#64748B] dark:text-[#9FB0C8]">
+                    {item.summary}
+                  </p>
                 </div>
-                <h2 className="font-display text-lg font-bold text-[#102544] dark:text-white">
-                  {item.title}
-                </h2>
-                <p className="mt-2 text-sm leading-relaxed text-[#64748B] dark:text-[#9FB0C8]">
-                  {item.summary}
-                </p>
-              </div>
-            </article>
-          ))}
+                <div className="mt-4 flex justify-end">
+                  <button
+                    type="button"
+                    aria-pressed={isSaved}
+                    onClick={() => {
+                      toggleSaveAffair(item.id);
+                      showToast(isSaved ? 'Removed from saved current affairs.' : 'Saved to My Bookmarks.');
+                    }}
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition-colors ${
+                      isSaved
+                        ? 'border-[#102544] bg-[#102544] text-[#FACC15] dark:border-[#FACC15] dark:bg-[#16294B]'
+                        : 'border-[#E2E8F0] bg-white text-[#172033] hover:bg-[#F4F7FC] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-[#F1F5F9] dark:hover:bg-[#16294B]'
+                    }`}
+                  >
+                    <Bookmark className={`h-3.5 w-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                    <span>{isSaved ? 'Saved' : 'Save'}</span>
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
     </div>
@@ -165,7 +209,7 @@ export const CurrentAffairsPage: React.FC = () => {
 /* 2. GOVERNMENT JOB UPDATES PAGE                                             */
 /* -------------------------------------------------------------------------- */
 export const JobsPage: React.FC = () => {
-  const { state, t, showToast } = useApp();
+  const { state, t, toggleSaveJob, showToast } = useApp();
   const jobTabs: Array<'Vacancies' | 'Admit Cards' | 'Results' | 'Answer Keys' | 'Exam Dates'> = [
     'Vacancies',
     'Admit Cards',
@@ -174,9 +218,19 @@ export const JobsPage: React.FC = () => {
     'Exam Dates',
   ];
   const [activeTab, setActiveTab] = useState<(typeof jobTabs)[number]>('Vacancies');
+  const [savedOnly, setSavedOnly] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>('j1');
 
-  const items = state.jobs.filter((j) => j.published && j.tab === activeTab);
+  const savedJobCount = useMemo(
+    () => state.jobs.filter((j) => j.published && (state.savedJobIds || []).includes(j.id)).length,
+    [state.jobs, state.savedJobIds]
+  );
+
+  const items = state.jobs.filter((j) => {
+    if (!j.published) return false;
+    if (savedOnly) return (state.savedJobIds || []).includes(j.id);
+    return j.tab === activeTab;
+  });
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8">
@@ -192,17 +246,18 @@ export const JobsPage: React.FC = () => {
       </div>
 
       {/* Tabs */}
-      <div className="mb-6 flex flex-wrap gap-2 border-b border-[#E2E8F0] pb-3 dark:border-[#24385C]">
+      <div className="mb-6 flex flex-wrap items-center gap-2 border-b border-[#E2E8F0] pb-3 dark:border-[#24385C]">
         {jobTabs.map((tab, idx) => (
           <button
             key={tab}
             type="button"
             onClick={() => {
+              setSavedOnly(false);
               setActiveTab(tab);
               setExpandedId(null);
             }}
             className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
-              activeTab === tab
+              !savedOnly && activeTab === tab
                 ? 'bg-[#102544] text-white dark:bg-[#FACC15] dark:text-[#102544]'
                 : 'border border-[#E2E8F0] bg-white text-[#172033] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#122443] dark:text-[#F1F5F9] dark:hover:bg-[#16294B]'
             }`}
@@ -210,14 +265,38 @@ export const JobsPage: React.FC = () => {
             {t.updates.jobTabs[idx] || tab}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => {
+            setSavedOnly((prev) => !prev);
+            setExpandedId(null);
+          }}
+          aria-pressed={savedOnly}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+            savedOnly
+              ? 'bg-[#102544] text-[#FACC15] dark:bg-[#FACC15] dark:text-[#102544]'
+              : 'border border-[#E2E8F0] bg-white text-[#172033] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#122443] dark:text-[#F1F5F9] dark:hover:bg-[#16294B]'
+          }`}
+        >
+          <Bookmark className={`h-3.5 w-3.5 ${savedOnly ? 'fill-current' : ''}`} />
+          <span>Saved</span>
+          <span className="font-mono-num">({savedJobCount})</span>
+        </button>
       </div>
 
       {items.length === 0 ? (
-        <EmptyState onReset={() => setActiveTab('Vacancies')} resetLabel={t.updates.jobTabs[0]} />
+        <EmptyState
+          onReset={() => {
+            setSavedOnly(false);
+            setActiveTab('Vacancies');
+          }}
+          resetLabel={t.updates.jobTabs[0]}
+        />
       ) : (
         <div className="space-y-4">
           {items.map((job) => {
             const isOpen = expandedId === job.id;
+            const isSaved = (state.savedJobIds || []).includes(job.id);
             return (
               <div
                 key={job.id}
@@ -251,17 +330,35 @@ export const JobsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setExpandedId(isOpen ? null : job.id)}
-                    aria-expanded={isOpen}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] px-4 py-2 text-sm font-semibold text-[#102544] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:hover:bg-[#16294B]"
-                  >
-                    <span>{isOpen ? t.common.hide : t.common.details}</span>
-                    <ChevronDown
-                      className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`}
-                    />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={isSaved}
+                      onClick={() => {
+                        toggleSaveJob(job.id);
+                        showToast(isSaved ? 'Removed from saved jobs.' : 'Job alert saved to My Bookmarks.');
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors sm:text-sm ${
+                        isSaved
+                          ? 'border-[#102544] bg-[#102544] text-[#FACC15] dark:border-[#FACC15] dark:bg-[#16294B]'
+                          : 'border-[#E2E8F0] bg-white text-[#172033] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:hover:bg-[#16294B]'
+                      }`}
+                    >
+                      <Bookmark className={`h-3.5 w-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                      <span>{isSaved ? 'Saved' : 'Save'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedId(isOpen ? null : job.id)}
+                      aria-expanded={isOpen}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] px-4 py-2 text-sm font-semibold text-[#102544] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:hover:bg-[#16294B]"
+                    >
+                      <span>{isOpen ? t.common.hide : t.common.details}</span>
+                      <ChevronDown
+                        className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+                  </div>
                 </div>
 
                 {isOpen && (

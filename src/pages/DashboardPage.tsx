@@ -38,6 +38,12 @@ export const DashboardPage: React.FC = () => {
   }, [state.testHistory.length, state.typingHistory.length]);
 
   const savedMaterialObjects = state.materials.filter((m) => state.savedMaterials.includes(m.id));
+  const totalSavedItems =
+    savedMaterialObjects.length +
+    (state.bookmarkedQuestionIds || []).length +
+    (state.favoriteVideos || []).length +
+    (state.savedAffairIds || []).length +
+    (state.savedJobIds || []).length;
 
   const performanceData = useMemo(() => {
     const baseline = [
@@ -107,6 +113,13 @@ export const DashboardPage: React.FC = () => {
               <span>Materials</span>
             </Link>
             <Link
+              to="/saved"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#24385C] bg-[#16294B] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1B3A6B] sm:text-sm"
+            >
+              <Bookmark className="h-4 w-4 text-[#FACC15]" />
+              <span>Saved ({totalSavedItems})</span>
+            </Link>
+            <Link
               to="/account"
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#24385C] bg-[#16294B] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1B3A6B] sm:text-sm"
             >
@@ -119,15 +132,18 @@ export const DashboardPage: React.FC = () => {
 
       {/* KPI Row */}
       <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xs dark:border-[#24385C] dark:bg-[#122443]">
+        <Link
+          to="/saved"
+          className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xs transition-colors hover:border-[#102544]/40 dark:border-[#24385C] dark:bg-[#122443] dark:hover:border-[#FACC15]/50"
+        >
           <div className="flex items-center justify-between text-xs font-semibold text-[#64748B] dark:text-[#9FB0C8]">
-            <span>{t.dashboard.savedMaterials}</span>
+            <span>Saved Items</span>
             <Bookmark className="h-4 w-4 text-[#102544] dark:text-[#FACC15]" />
           </div>
           <div className="mt-2 font-mono-num text-2xl font-extrabold text-[#102544] dark:text-white">
-            {state.savedMaterials.length}
+            {totalSavedItems}
           </div>
-        </div>
+        </Link>
 
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xs dark:border-[#24385C] dark:bg-[#122443]">
           <div className="flex items-center justify-between text-xs font-semibold text-[#64748B] dark:text-[#9FB0C8]">
@@ -288,17 +304,30 @@ export const DashboardPage: React.FC = () => {
             <h2 className="font-display text-lg font-bold text-[#102544] dark:text-white">
               {t.dashboard.savedMaterials}
             </h2>
-            <Link to="/materials" className="text-xs font-bold text-[#102544] hover:underline dark:text-[#FACC15]">
-              {t.common.viewAll}
+            <Link to="/saved" className="text-xs font-bold text-[#102544] hover:underline dark:text-[#FACC15]">
+              Open All Saved ({totalSavedItems})
             </Link>
           </div>
           {savedMaterialObjects.length === 0 ? (
-            <p className="text-sm text-[#64748B] dark:text-[#9FB0C8]">{t.dashboard.noSaved}</p>
+            <div className="space-y-2">
+              <p className="text-sm text-[#64748B] dark:text-[#9FB0C8]">{t.dashboard.noSaved}</p>
+              <Link
+                to="/saved"
+                className="inline-block text-xs font-bold text-[#102544] hover:underline dark:text-[#FACC15]"
+              >
+                View saved questions, videos &amp; alerts →
+              </Link>
+            </div>
           ) : (
             <ul className="divide-y divide-[#E2E8F0] dark:divide-[#24385C]">
               {savedMaterialObjects.map((mat) => (
                 <li key={mat.id} className="flex items-center justify-between py-2.5 text-sm">
-                  <span className="font-medium text-[#172033] dark:text-white">{mat.title}</span>
+                  <Link
+                    to="/saved"
+                    className="font-medium text-[#172033] hover:text-[#102544] hover:underline dark:text-white dark:hover:text-[#FACC15]"
+                  >
+                    {mat.title}
+                  </Link>
                   <span className="font-mono-num text-xs text-[#64748B] dark:text-[#9FB0C8]">
                     {mat.pages} {t.common.pages}
                   </span>

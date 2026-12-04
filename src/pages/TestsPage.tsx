@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  Bookmark,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -12,8 +13,12 @@ import {
   Lock,
   Maximize2,
   Minimize2,
+  RotateCcw,
   Search,
+  Star,
   Swords,
+  Target,
+  Trash2,
   X,
 } from 'lucide-react';
 import {
@@ -27,6 +32,7 @@ import {
 } from 'recharts';
 import { useApp } from '../context/AppContext';
 import { DemoLabel, EmptyState } from '../components/CommonUI';
+import { OmrPracticeSheet } from '../components/OmrPracticeSheet';
 import {
   formatCountdownParts,
   formatScheduledDateLabel,
@@ -35,6 +41,7 @@ import {
 } from '../components/MegaMockBanner';
 import {
   EXAM_CATEGORIES,
+  EXAM_CUTOFF_PRESETS,
   LOGO_URL,
   type QuestionItem,
   type QuestionLanguage,
@@ -42,7 +49,7 @@ import {
 } from '../data/demoData';
 import { exportQuizToPdf } from '../utils/quizPdfExport';
 
-type ViewMode = 'list' | 'instructions' | 'exam' | 'result' | 'review';
+type ViewMode = 'list' | 'notebook' | 'instructions' | 'exam' | 'omr_blank' | 'result' | 'review';
 
 const SUBJECT_NAMES: Record<'gk' | 'cs', string> = {
   gk: 'General Knowledge',
@@ -59,12 +66,21 @@ const shuffleQuestions = (items: QuestionItem[]): QuestionItem[] => {
 };
 
 export const TestsPage: React.FC = () => {
-  const { state, t, showToast, addTestAttempt } = useApp();
+  const {
+    state,
+    t,
+    showToast,
+    addTestAttempt,
+    toggleBookmarkQuestion,
+    removeMistakeQuestion,
+    clearMistakeBank,
+  } = useApp();
   const [searchParams] = useSearchParams();
 
   const typeParam = searchParams.get('type') || 'All';
   const examParam = searchParams.get('exam') || 'All';
   const startParam = searchParams.get('start');
+  const tabParam = searchParams.get('tab');
 
   const [typeFilter, setTypeFilter] = useState<string>(typeParam);
   const [examFilter, setExamFilter] = useState<string>(examParam);
@@ -72,9 +88,19 @@ export const TestsPage: React.FC = () => {
   const [langFilter, setLangFilter] = useState<'All' | QuestionLanguage>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [pdfBusyId, setPdfBusyId] = useState<string | null>(null);
-  const [view, setView] = useState<ViewMode>('list');
+  const [view, setView] = useState<ViewMode>(() =>
+    tabParam === 'mistakes' || tabParam === 'bookmarks' ? 'notebook' : 'list'
+  );
+  const [notebookTab, setNotebookTab] = useState<'mistakes' | 'bookmarks'>(() =>
+    tabParam === 'bookmarks' ? 'bookmarks' : 'mistakes'
+  );
+  const [notebookSearch, setNotebookSearch] = useState('');
+  const [notebookSubject, setNotebookSubject] = useState<'All' | 'gk' | 'cs'>('All');
+  const [examMode, setExamMode] = useState<'CBT' | 'OMR'>('CBT');
   const [activeTest, setActiveTest] = useState<TestDefinition | null>(null);
   const [examQuestions, setExamQuestions] = useState<QuestionItem[]>([]);
+  const [cutoffPresetId, setCutoffPresetId] = useState<string>('ssc');
+  const [cutoffCategory, setCutoffCategory] = useState<'UR' | 'OBC' | 'SC' | 'ST'>('UR');
 
   // Custom Practice Test state
   const [customGk, setCustomGk] = useState(true);
@@ -82,6 +108,12 @@ export const TestsPage: React.FC = () => {
   const [customCount, setCustomCount] = useState(5);
   const [customMins, setCustomMins] = useState(5);
   const [customErr, setCustomErr] = useState('');
+
+  // Standalone Blank OMR Sheet state
+  const [blankOmrCount, setBlankOmrCount] = useState<number>(50);
+  const [blankOmrOptions, setBlankOmrOptions] = useState<4 | 5>(4);
+  const [blankOmrMins, setBlankOmrMins] = useState<number>(30);
+  const [blankOmrNeg, setBlankOmrNeg] = useState<number>(0.25);
 
   // Active Exam state
   const [curIdx, setCurIdx] = useState(0);
@@ -103,6 +135,13 @@ export const TestsPage: React.FC = () => {
   useEffect(() => {
     setExamFilter(examParam);
   }, [examParam]);
+
+  useEffect(() => {
+    if (tabParam === 'mistakes' || tabParam === 'bookmarks') {
+      setNotebookTab(tabParam);
+      setView('notebook');
+    }
+  }, [tabParam]);
 
   useEffect(() => {
     const handleFsChange = () => {
@@ -226,6 +265,67 @@ export const TestsPage: React.FC = () => {
     }
   };
 
+  const mistakeQuestions = useMemo(() => {
+    const qMap = new Map(state.questions.map((q) => [q.id, q]));
+    return (state.mistakeQuestionIds || [])
+      .map((id) => qMap.get(id))
+      .filter((q): q is QuestionItem => Boolean(q));
+  }, [state.mistakeQuestionIds, state.questions]);
+
+  const bookmarkedQuestions = useMemo(() => {
+    const qMap = new Map(state.questions.map((q) => [q.id, q]));
+    return (state.bookmarkedQuestionIds || [])
+      .map((id) => qMap.get(id))
+      .filter((q): q is QuestionItem => Boolean(q));
+  }, [state.bookmarkedQuestionIds, state.questions]);
+
+  const handleToggleBookmarkWithToast = (qid: string) => {
+    const already = (state.bookmarkedQuestionIds || []).includes(qid);
+    toggleBookmarkQuestion(qid);
+    showToast(already ? 'Removed from Bookmarked Questions' : 'Saved to Bookmarked Questions ⭐');
+  };
+
+  const beginDirectQuestionsExam = (
+    opts: {
+      id: string;
+      name: string;
+      questions: QuestionItem[];
+      mode?: 'CBT' | 'OMR';
+      negativeMarking?: number;
+    }
+  ) => {
+    if (!opts.questions.length) {
+      showToast('No questions available for revision.');
+      return;
+    }
+    const mins = Math.max(5, Math.min(120, opts.questions.length));
+    const subjects = Array.from(new Set(opts.questions.map((q) => q.subjectKey))) as Array<'gk' | 'cs'>;
+    const synthTest: TestDefinition = {
+      id: opts.id,
+      type: 'Custom Practice',
+      name: opts.name,
+      subjectKeys: subjects.length > 0 ? subjects : ['gk'],
+      questionIds: opts.questions.map((q) => q.id),
+      questionCount: opts.questions.length,
+      minutes: mins,
+      negativeMarking: opts.negativeMarking ?? 0,
+      shuffle: true,
+    };
+    setExamMode(opts.mode || 'CBT');
+    setActiveTest(synthTest);
+    setExamQuestions(opts.questions);
+    setCurIdx(0);
+    setAnswers({});
+    setMarked({});
+    setVisited({ 0: true });
+    setSecondsLeft(mins * 60);
+    setTimeUsed(0);
+    setShowSubmitModal(false);
+    setShowPostSubmitModal(false);
+    setPaletteDrawerOpen(false);
+    setView('exam');
+  };
+
   const beginExam = (test: TestDefinition) => {
     if (isTestLockedBySchedule(test, Date.now())) {
       const label = formatScheduledDateLabel(test.scheduledAt);
@@ -237,6 +337,15 @@ export const TestsPage: React.FC = () => {
       showToast('No published questions match the selected test or language.');
       return;
     }
+    const preferredExamId = (test.examIds || [])[0] || '';
+    const matchedPreset =
+      EXAM_CUTOFF_PRESETS.find((p) => p.examIds.includes(preferredExamId)) ||
+      EXAM_CUTOFF_PRESETS.find((p) =>
+        state.planner.exam.toLowerCase().includes(p.id) ||
+        p.label.toLowerCase().includes(state.planner.exam.toLowerCase())
+      ) ||
+      EXAM_CUTOFF_PRESETS[0];
+    setCutoffPresetId(matchedPreset.id);
     setActiveTest(test);
     setExamQuestions(qs);
     setCurIdx(0);
@@ -262,11 +371,18 @@ export const TestsPage: React.FC = () => {
 
     let correct = 0;
     let incorrect = 0;
+    const wrongQuestionIds: string[] = [];
+    const attemptedQuestionIds: string[] = [];
     examQuestions.forEach((q, idx) => {
       const chosen = answers[idx];
       if (chosen === undefined) return;
-      if (chosen === q.correctIndex) correct += 1;
-      else incorrect += 1;
+      attemptedQuestionIds.push(q.id);
+      if (chosen === q.correctIndex) {
+        correct += 1;
+      } else {
+        incorrect += 1;
+        wrongQuestionIds.push(q.id);
+      }
     });
 
     const unanswered = examQuestions.length - correct - incorrect;
@@ -274,9 +390,10 @@ export const TestsPage: React.FC = () => {
     const accuracy = correct + incorrect > 0 ? Math.round((correct / (correct + incorrect)) * 100) : 0;
 
     addTestAttempt({
-      id: `${activeTest.id}-${Date.now()}`,
+      id: `${activeTest.id}_${Date.now()}`,
       testId: activeTest.id,
       testName: activeTest.name,
+      mode: examMode,
       score,
       total: examQuestions.length,
       correct,
@@ -285,6 +402,8 @@ export const TestsPage: React.FC = () => {
       accuracy,
       timeUsedSec: used,
       date: new Date().toISOString(),
+      wrongQuestionIds,
+      attemptedQuestionIds,
     });
 
     setShowPostSubmitModal(true);
@@ -401,6 +520,45 @@ export const TestsPage: React.FC = () => {
               </li>
             </ul>
 
+            <div className="mt-6 rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] p-4 dark:border-[#24385C] dark:bg-[#0B1730]">
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div>
+                  <div className="text-xs font-bold text-[#102544] dark:text-[#FACC15]">
+                    Practice Interface Mode
+                  </div>
+                  <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#9FB0C8]">
+                    {examMode === 'CBT'
+                      ? 'Standard computer-based test with question palette.'
+                      : 'Question paper + interactive A/B/C/D OMR bubble sheet.'}
+                  </p>
+                </div>
+                <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-white p-1 dark:border-[#24385C] dark:bg-[#122443]">
+                  <button
+                    type="button"
+                    onClick={() => setExamMode('CBT')}
+                    className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                      examMode === 'CBT'
+                        ? 'bg-[#102544] text-white dark:bg-[#FACC15] dark:text-[#102544]'
+                        : 'text-[#64748B] hover:text-[#102544] dark:text-[#9FB0C8] dark:hover:text-white'
+                    }`}
+                  >
+                    CBT Online Mode
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExamMode('OMR')}
+                    className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                      examMode === 'OMR'
+                        ? 'bg-[#102544] text-white dark:bg-[#FACC15] dark:text-[#102544]'
+                        : 'text-[#64748B] hover:text-[#102544] dark:text-[#9FB0C8] dark:hover:text-white'
+                    }`}
+                  >
+                    OMR Sheet Mode
+                  </button>
+                </div>
+              </div>
+            </div>
+
             <div className="mt-7 flex flex-wrap gap-3">
               <button
                 type="button"
@@ -425,7 +583,13 @@ export const TestsPage: React.FC = () => {
                 className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#FACC15] px-6 text-sm font-bold text-[#102544] transition-colors hover:bg-[#EAB308] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {activeLocked && <Lock className="h-4 w-4" />}
-                <span>{activeLocked ? 'Locked Until Schedule' : t.home.startTest}</span>
+                <span>
+                  {activeLocked
+                    ? 'Locked Until Schedule'
+                    : examMode === 'OMR'
+                    ? 'Start in OMR Mode'
+                    : t.home.startTest}
+                </span>
               </button>
             </div>
           </div>
@@ -434,12 +598,115 @@ export const TestsPage: React.FC = () => {
     );
   }
 
+  if (view === 'omr_blank') {
+    return (
+      <OmrPracticeSheet
+        mode="blank"
+        title={`Offline OMR Practice (${blankOmrCount} Questions)`}
+        candidateName={state.profile.name || 'Aspirant'}
+        totalQuestions={blankOmrCount}
+        optionCount={blankOmrOptions}
+        minutes={blankOmrMins}
+        negativeMarking={blankOmrNeg}
+        onSaveResult={(summary) => {
+          addTestAttempt({
+            id: `omr_blank_${Date.now()}`,
+            testId: 'omr_blank',
+            testName: `Blank OMR Sheet (${blankOmrCount} Qs)`,
+            mode: 'OMR',
+            score: summary.score,
+            total: summary.total,
+            correct: summary.correct,
+            incorrect: summary.incorrect,
+            unanswered: summary.unanswered,
+            accuracy: summary.accuracy,
+            timeUsedSec: summary.timeUsedSec,
+            date: new Date().toISOString(),
+            wrongQuestionIds: [],
+            attemptedQuestionIds: [],
+          });
+          showToast('OMR score saved to your test history!');
+        }}
+        onExit={() => setView('list')}
+      />
+    );
+  }
+
   if (view === 'exam' && activeTest && examQuestions[curIdx]) {
-    const q = examQuestions[curIdx];
     const answeredCount = Object.keys(answers).length;
     const markedCount = Object.values(marked).filter(Boolean).length;
     const unansweredCount = examQuestions.length - answeredCount;
     const notVisitedCount = examQuestions.filter((_, i) => !visited[i]).length;
+
+    if (examMode === 'OMR') {
+      return (
+        <>
+          <OmrPracticeSheet
+            mode="exam"
+            title={activeTest.name}
+            subtitle={activeTest.type}
+            candidateName={state.profile.name || 'Aspirant'}
+            questions={examQuestions}
+            answers={answers}
+            onSelectAnswer={(qIdx, oIdx) => {
+              setAnswers((prev) => ({ ...prev, [qIdx]: oIdx }));
+              setVisited((prev) => ({ ...prev, [qIdx]: true }));
+            }}
+            onClearAnswer={(qIdx) =>
+              setAnswers((prev) => {
+                const copy = { ...prev };
+                delete copy[qIdx];
+                return copy;
+              })
+            }
+            secondsLeft={secondsLeft}
+            negativeMarking={activeTest.negativeMarking}
+            pdfBusy={pdfBusyId === activeTest.id}
+            bookmarkedIds={state.bookmarkedQuestionIds}
+            onToggleBookmark={handleToggleBookmarkWithToast}
+            onDownloadPdf={() => void handleDownloadTestPdf(activeTest, examQuestions, false)}
+            onRequestSubmit={() => setShowSubmitModal(true)}
+          />
+
+          {showSubmitModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1730]/75 p-4 backdrop-blur-xs">
+              <div
+                role="dialog"
+                aria-modal="true"
+                className="w-full max-w-[calc(100vw-2rem)] rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-2xl sm:max-w-md sm:p-6 dark:border-[#24385C] dark:bg-[#122443]"
+              >
+                <h2 className="font-display text-lg font-bold text-[#102544] sm:text-xl dark:text-white">
+                  {t.tests.submitConfirmTitle}
+                </h2>
+                <p className="mt-2 text-sm text-[#64748B] dark:text-[#9FB0C8]">
+                  Bubbled: <strong className="font-mono-num text-[#16A36A]">{answeredCount}</strong> ·{' '}
+                  Blank: <strong className="font-mono-num text-[#E5484D]">{unansweredCount}</strong>
+                </p>
+                <p className="mt-2 text-sm text-[#64748B] dark:text-[#9FB0C8]">{t.tests.submitConfirmNote}</p>
+                <div className="mt-5 flex flex-wrap justify-end gap-2.5 sm:gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowSubmitModal(false)}
+                    className="h-10 rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold text-[#172033] hover:bg-[#F4F7FC] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-[#F1F5F9] dark:hover:bg-[#16294B]"
+                  >
+                    {t.tests.keepWorking}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={finalizeSubmit}
+                    className="h-10 rounded-xl bg-[#FACC15] px-5 text-sm font-bold text-[#102544] transition-colors hover:bg-[#EAB308]"
+                  >
+                    {t.tests.submitNow}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </>
+      );
+    }
+
+    const q = examQuestions[curIdx];
 
     const goToQuestion = (idx: number) => {
       setCurIdx(idx);
@@ -539,7 +806,26 @@ export const TestsPage: React.FC = () => {
                   .replace('{total}', String(examQuestions.length))}{' '}
                 · <span className="text-[#102544] dark:text-[#FACC15]">{q.subjectName}</span>
               </span>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleToggleBookmarkWithToast(q.id)}
+                  aria-label={
+                    (state.bookmarkedQuestionIds || []).includes(q.id)
+                      ? 'Remove question bookmark'
+                      : 'Bookmark question'
+                  }
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                    (state.bookmarkedQuestionIds || []).includes(q.id)
+                      ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-[#FACC15]'
+                      : 'border-[#E2E8F0] bg-[#F4F7FC] text-[#64748B] hover:text-[#102544] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-[#9FB0C8] dark:hover:text-white'
+                  }`}
+                >
+                  <Star
+                    className={`h-3.5 w-3.5 ${(state.bookmarkedQuestionIds || []).includes(q.id) ? 'fill-current' : ''}`}
+                  />
+                  <span>{(state.bookmarkedQuestionIds || []).includes(q.id) ? 'Saved' : 'Save Q'}</span>
+                </button>
                 <span className="font-mono-num">
                   +1 / {activeTest.negativeMarking > 0 ? `−${activeTest.negativeMarking}` : '0'}
                 </span>
@@ -1048,38 +1334,206 @@ export const TestsPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="mt-6 flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              setReviewFilter('All');
-              setView('review');
-            }}
-            className="h-10 rounded-xl bg-[#FACC15] px-5 text-sm font-bold text-[#102544] transition-colors hover:bg-[#EAB308]"
-          >
-            {t.tests.reviewAnswers}
-          </button>
-          <button
-            type="button"
-            onClick={() => beginExam(activeTest)}
-            className="h-10 rounded-xl bg-[#102544] px-5 text-sm font-bold text-white transition-colors hover:bg-[#1B3A6B]"
-          >
-            {t.tests.retakeTest}
-          </button>
-          <button
-            type="button"
-            onClick={() => setView('list')}
-            className="h-10 rounded-xl border border-[#E2E8F0] bg-white px-5 text-sm font-semibold text-[#172033] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#122443] dark:text-white dark:hover:bg-[#16294B]"
-          >
-            {t.tests.allTests}
-          </button>
-          <Link
-            to="/dashboard"
-            className="inline-flex h-10 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-5 text-sm font-semibold text-[#102544] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#122443] dark:text-[#FACC15] dark:hover:bg-[#16294B]"
-          >
-            Back to Dashboard
-          </Link>
-        </div>
+        {/* Previous-Year Cutoff Comparison Card */}
+        {(() => {
+          const preset =
+            EXAM_CUTOFF_PRESETS.find((p) => p.id === cutoffPresetId) || EXAM_CUTOFF_PRESETS[0];
+          const cutoffPct = preset.cutoffsPct[cutoffCategory];
+          const totalMarks = Math.max(1, examQuestions.length);
+          const cutoffMarks = Number(((cutoffPct / 100) * totalMarks).toFixed(1));
+          const delta = Number((score - cutoffMarks).toFixed(2));
+          const qualified = score >= cutoffMarks;
+          const userPctBar = Math.max(0, Math.min(100, Math.round((Math.max(0, score) / totalMarks) * 100)));
+          const wrongQsFromRun = examQuestions.filter(
+            (item, idx) => answers[idx] !== undefined && answers[idx] !== item.correctIndex
+          );
+
+          return (
+            <>
+              <div className="mt-6 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs sm:p-6 dark:border-[#24385C] dark:bg-[#122443]">
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                  <div>
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#102544] dark:text-[#FACC15]">
+                      <Target className="h-4 w-4" />
+                      <span>Previous-Year Cutoff Comparison · {preset.yearLabel}</span>
+                    </div>
+                    <h2 className="mt-1 font-display text-lg font-extrabold text-[#102544] dark:text-white">
+                      How Your Score Compares ({preset.label})
+                    </h2>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label="Select exam cutoff benchmark"
+                      value={preset.id}
+                      onChange={(e) => setCutoffPresetId(e.target.value)}
+                      className="h-9 rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] px-3 text-xs font-bold text-[#102544] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white"
+                    >
+                      {EXAM_CUTOFF_PRESETS.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] p-0.5 dark:border-[#24385C] dark:bg-[#0B1730]">
+                      {(['UR', 'OBC', 'SC', 'ST'] as const).map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setCutoffCategory(cat)}
+                          className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
+                            cutoffCategory === cat
+                              ? 'bg-[#102544] text-white dark:bg-[#FACC15] dark:text-[#102544]'
+                              : 'text-[#64748B] hover:text-[#102544] dark:text-[#9FB0C8] dark:hover:text-white'
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-12 md:items-center">
+                  <div className="rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] p-4 md:col-span-5 dark:border-[#24385C] dark:bg-[#0B1730]">
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-xs font-semibold text-[#64748B] dark:text-[#9FB0C8]">
+                        Your Score vs {cutoffCategory} Cutoff
+                      </span>
+                      <span
+                        className={`font-mono-num text-xs font-extrabold ${
+                          qualified
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-rose-700 dark:text-rose-400'
+                        }`}
+                      >
+                        {delta >= 0 ? `+${delta} Qualified` : `${delta} Below Cutoff`}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-baseline gap-2 font-mono-num">
+                      <span className="text-2xl font-extrabold text-[#102544] dark:text-white">
+                        {score}
+                      </span>
+                      <span className="text-sm text-[#64748B] dark:text-[#9FB0C8]">
+                        / {cutoffMarks} needed ({cutoffPct}%)
+                      </span>
+                    </div>
+                    {/* Bar with target line */}
+                    <div className="relative mt-3 h-3 w-full overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[#1E355E]">
+                      <div
+                        className={`h-full transition-all ${
+                          qualified ? 'bg-[#16A36A]' : 'bg-[#FACC15]'
+                        }`}
+                        style={{ width: `${userPctBar}%` }}
+                      />
+                      <div
+                        title={`${cutoffCategory} Cutoff (${cutoffPct}%)`}
+                        className="absolute inset-y-0 w-0.5 bg-[#E5484D]"
+                        style={{ left: `${Math.min(99, cutoffPct)}%` }}
+                      />
+                    </div>
+                    <p className="mt-2 text-[11px] text-[#64748B] dark:text-[#9FB0C8]">
+                      {qualified
+                        ? `Great job! You cleared the ${preset.label} (${cutoffCategory}) reference benchmark.`
+                        : `You need about ${Math.ceil(Math.abs(delta))} more marks to reach the ${cutoffCategory} cutoff.`}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:col-span-7">
+                    {(['UR', 'OBC', 'SC', 'ST'] as const).map((cat) => {
+                      const pct = preset.cutoffsPct[cat];
+                      const req = Number(((pct / 100) * totalMarks).toFixed(1));
+                      const cleared = score >= req;
+                      return (
+                        <div
+                          key={cat}
+                          className={`rounded-xl border p-3 ${
+                            cutoffCategory === cat
+                              ? 'border-[#102544] bg-[#EDF2FA] dark:border-[#FACC15] dark:bg-[#16294B]'
+                              : 'border-[#E2E8F0] bg-white dark:border-[#24385C] dark:bg-[#0B1730]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-xs font-bold text-[#64748B] dark:text-[#9FB0C8]">
+                            <span>{cat}</span>
+                            <span
+                              className={
+                                cleared
+                                  ? 'text-emerald-700 dark:text-emerald-400'
+                                  : 'text-rose-600 dark:text-rose-400'
+                              }
+                            >
+                              {cleared ? 'Pass' : 'Short'}
+                            </span>
+                          </div>
+                          <div className="mt-1 font-mono-num text-lg font-extrabold text-[#102544] dark:text-white">
+                            {req}
+                          </div>
+                          <div className="font-mono-num text-[11px] text-[#64748B] dark:text-[#9FB0C8]">
+                            {pct}% cutoff
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+                <p className="mt-2.5 text-[11px] text-[#64748B] dark:text-[#9FB0C8]">
+                  {preset.note}
+                </p>
+              </div>
+
+              <div className="mt-6 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReviewFilter('All');
+                    setView('review');
+                  }}
+                  className="h-10 rounded-xl bg-[#FACC15] px-5 text-sm font-bold text-[#102544] transition-colors hover:bg-[#EAB308]"
+                >
+                  {t.tests.reviewAnswers}
+                </button>
+                {wrongQsFromRun.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      beginDirectQuestionsExam({
+                        id: 'mistake_revision',
+                        name: `Mistake Revision · ${activeTest.name}`,
+                        questions: wrongQsFromRun,
+                        mode: 'CBT',
+                        negativeMarking: 0,
+                      })
+                    }
+                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 text-sm font-bold text-rose-800 transition-colors hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200 dark:hover:bg-rose-950/60"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>Revise Wrong Qs ({wrongQsFromRun.length})</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => beginExam(activeTest)}
+                  className="h-10 rounded-xl bg-[#102544] px-5 text-sm font-bold text-white transition-colors hover:bg-[#1B3A6B]"
+                >
+                  {t.tests.retakeTest}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setView('list')}
+                  className="h-10 rounded-xl border border-[#E2E8F0] bg-white px-5 text-sm font-semibold text-[#172033] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#122443] dark:text-white dark:hover:bg-[#16294B]"
+                >
+                  {t.tests.allTests}
+                </button>
+                <Link
+                  to="/dashboard"
+                  className="inline-flex h-10 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-5 text-sm font-semibold text-[#102544] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#122443] dark:text-[#FACC15] dark:hover:bg-[#16294B]"
+                >
+                  Back to Dashboard
+                </Link>
+              </div>
+            </>
+          );
+        })()}
 
         {/* Dedicated Bottom Download PDF Card */}
         <div className="mt-8 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs sm:p-6 dark:border-[#24385C] dark:bg-[#122443]">
@@ -1302,20 +1756,52 @@ export const TestsPage: React.FC = () => {
           {items.length === 0 ? (
             <EmptyState onReset={() => setReviewFilter('All')} />
           ) : (
-            items.map(({ q, idx, userAns }) => (
-              <div
-                key={q.id}
-                className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#24385C] dark:bg-[#122443]"
-              >
-                <div className="text-xs font-semibold text-[#64748B] dark:text-[#9FB0C8]">
-                  {t.tests.questionOf
-                    .replace('{cur}', String(idx + 1))
-                    .replace('{total}', String(examQuestions.length))}{' '}
-                  · <span className="text-[#102544] dark:text-[#FACC15]">{q.subjectName}</span>
-                </div>
-                <h3 className="mt-2 text-base font-bold text-[#172033] dark:text-white">
-                  {q.question}
-                </h3>
+            items.map(({ q, idx, userAns }) => {
+              const isSaved = (state.bookmarkedQuestionIds || []).includes(q.id);
+              const isInMistakes = (state.mistakeQuestionIds || []).includes(q.id);
+              return (
+                <div
+                  key={q.id}
+                  className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#24385C] dark:bg-[#122443]"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#64748B] dark:text-[#9FB0C8]">
+                    <span>
+                      {t.tests.questionOf
+                        .replace('{cur}', String(idx + 1))
+                        .replace('{total}', String(examQuestions.length))}{' '}
+                      · <span className="text-[#102544] dark:text-[#FACC15]">{q.subjectName}</span>
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleBookmarkWithToast(q.id)}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                          isSaved
+                            ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-[#FACC15]'
+                            : 'border-[#E2E8F0] bg-[#F4F7FC] text-[#64748B] hover:text-[#102544] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-[#9FB0C8] dark:hover:text-white'
+                        }`}
+                      >
+                        <Star className={`h-3.5 w-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                        <span>{isSaved ? 'Bookmarked' : 'Bookmark'}</span>
+                      </button>
+                      {isInMistakes && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            removeMistakeQuestion(q.id);
+                            showToast('Removed from Mistake Bank');
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>Mark Learned</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <h3 className="mt-2 text-base font-bold text-[#172033] dark:text-white">
+                    {q.question}
+                  </h3>
                 <div className="mt-3 space-y-2">
                   {q.options.map((opt, oIdx) => {
                     const isCorrect = oIdx === q.correctIndex;
@@ -1341,7 +1827,8 @@ export const TestsPage: React.FC = () => {
                   {q.explanation}
                 </div>
               </div>
-            ))
+              );
+            })
           )}
         </div>
 
@@ -1455,6 +1942,281 @@ export const TestsPage: React.FC = () => {
     setView('instructions');
   };
 
+  if (view === 'notebook') {
+    const sourceList = notebookTab === 'mistakes' ? mistakeQuestions : bookmarkedQuestions;
+    const nq = notebookSearch.trim().toLowerCase();
+    const filteredNotebook = sourceList.filter((item) => {
+      const matchSub = notebookSubject === 'All' || item.subjectKey === notebookSubject;
+      const matchQ =
+        !nq ||
+        item.question.toLowerCase().includes(nq) ||
+        item.subjectName.toLowerCase().includes(nq) ||
+        item.explanation.toLowerCase().includes(nq);
+      return matchSub && matchQ;
+    });
+
+    const notebookTitle =
+      notebookTab === 'mistakes' ? 'Mistake Bank Revision' : 'Bookmarked Questions Revision';
+
+    return (
+      <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8">
+        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#1B3A6B] bg-[#102544] p-6 text-white shadow-sm sm:flex-row sm:items-center sm:p-8">
+          <div>
+            <div className="text-xs font-bold text-[#FACC15]">
+              Smart Revision Notebook · Mistake Bank &amp; Saved Questions
+            </div>
+            <h1 className="mt-1.5 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
+              {notebookTab === 'mistakes'
+                ? 'Mistake Bank (ভুল প্রশ্নের নোটবুক)'
+                : 'Bookmarked Questions (⭐ সংরক্ষিত)'}
+            </h1>
+            <p className="mt-1.5 max-w-2xl text-sm text-[#CBD5E1]">
+              {notebookTab === 'mistakes'
+                ? 'Every wrong MCQ from your mock tests and quizzes is collected here automatically. Practice them again to clear your weak spots.'
+                : 'Questions you starred during tests or answer review are saved here for fast last-minute revision.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setView('list')}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 text-xs font-bold text-white hover:bg-white/20 sm:text-sm"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              <span>All Mock Tests</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Tabs & Controls */}
+        <div className="mt-6 space-y-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xs dark:border-[#24385C] dark:bg-[#122443]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] p-1 dark:border-[#24385C] dark:bg-[#0B1730]">
+              <button
+                type="button"
+                onClick={() => setNotebookTab('mistakes')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-colors sm:text-sm ${
+                  notebookTab === 'mistakes'
+                    ? 'bg-[#102544] text-white dark:bg-[#FACC15] dark:text-[#102544]'
+                    : 'text-[#64748B] hover:text-[#102544] dark:text-[#9FB0C8] dark:hover:text-white'
+                }`}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Mistake Bank ({mistakeQuestions.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setNotebookTab('bookmarks')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-colors sm:text-sm ${
+                  notebookTab === 'bookmarks'
+                    ? 'bg-[#102544] text-white dark:bg-[#FACC15] dark:text-[#102544]'
+                    : 'text-[#64748B] hover:text-[#102544] dark:text-[#9FB0C8] dark:hover:text-white'
+                }`}
+              >
+                <Star className="h-3.5 w-3.5" />
+                <span>Bookmarked ({bookmarkedQuestions.length})</span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={filteredNotebook.length === 0}
+                onClick={() =>
+                  beginDirectQuestionsExam({
+                    id: notebookTab === 'mistakes' ? 'mistake_revision' : 'bookmark_revision',
+                    name: notebookTitle,
+                    questions: filteredNotebook.slice(0, 50),
+                    mode: 'CBT',
+                    negativeMarking: 0,
+                  })
+                }
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#FACC15] px-4 text-xs font-extrabold text-[#102544] hover:bg-[#EAB308] disabled:opacity-45 sm:text-sm"
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>Start Revision Test ({Math.min(50, filteredNotebook.length)})</span>
+              </button>
+              <button
+                type="button"
+                disabled={filteredNotebook.length === 0}
+                onClick={() =>
+                  beginDirectQuestionsExam({
+                    id: notebookTab === 'mistakes' ? 'mistake_revision' : 'bookmark_revision',
+                    name: `${notebookTitle} (OMR)`,
+                    questions: filteredNotebook.slice(0, 50),
+                    mode: 'OMR',
+                    negativeMarking: 0,
+                  })
+                }
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#EDF2FA] px-3.5 text-xs font-bold text-[#102544] hover:bg-[#E2E8F0] disabled:opacity-45 dark:border-[#24385C] dark:bg-[#16294B] dark:text-white dark:hover:bg-[#1E355E]"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span>OMR Mode</span>
+              </button>
+              <button
+                type="button"
+                disabled={filteredNotebook.length === 0 || pdfBusyId === 'notebook_pdf'}
+                onClick={async () => {
+                  setPdfBusyId('notebook_pdf');
+                  try {
+                    await exportQuizToPdf({
+                      testName: notebookTitle,
+                      testType: 'Custom Practice',
+                      minutes: Math.max(10, filteredNotebook.length),
+                      questions: filteredNotebook,
+                      branding: state.pdfBranding,
+                      includeAnswers: true,
+                    });
+                    showToast('Revision PDF downloaded!');
+                  } finally {
+                    setPdfBusyId(null);
+                  }
+                }}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-xs font-bold text-[#102544] hover:bg-[#F4F7FC] disabled:opacity-45 dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:hover:bg-[#16294B]"
+              >
+                <Download className="h-4 w-4" />
+                <span>{pdfBusyId === 'notebook_pdf' ? 'PDF…' : 'Download PDF'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <div className="relative flex items-center sm:col-span-2">
+              <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#64748B]" />
+              <input
+                type="search"
+                value={notebookSearch}
+                onChange={(e) => setNotebookSearch(e.target.value)}
+                placeholder="Search saved questions or explanations…"
+                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] pl-9 pr-3 text-sm text-[#172033] outline-hidden focus:border-[#102544] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white dark:focus:border-[#FACC15]"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="Filter notebook by subject"
+                value={notebookSubject}
+                onChange={(e) => setNotebookSubject(e.target.value as 'All' | 'gk' | 'cs')}
+                className="h-10 flex-1 rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] px-3 text-sm font-medium text-[#172033] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white"
+              >
+                <option value="All">All Subjects</option>
+                <option value="gk">General Knowledge</option>
+                <option value="cs">Computer Knowledge</option>
+              </select>
+              {notebookTab === 'mistakes' && mistakeQuestions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearMistakeBank();
+                    showToast('Mistake Bank cleared.');
+                  }}
+                  title="Clear all mistakes"
+                  className="inline-flex h-10 items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Clear</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Questions List */}
+        {filteredNotebook.length === 0 ? (
+          <div className="mt-6">
+            <EmptyState
+              title={
+                notebookTab === 'mistakes'
+                  ? 'No questions in Mistake Bank yet'
+                  : 'No bookmarked questions yet'
+              }
+              subtitle={
+                notebookTab === 'mistakes'
+                  ? 'Any question you get wrong in a mock test or quiz will automatically appear here for easy revision.'
+                  : 'Tap the Save ⭐ button during any test or answer review to bookmark tricky questions.'
+              }
+              onReset={() => {
+                setNotebookSearch('');
+                setNotebookSubject('All');
+              }}
+            />
+          </div>
+        ) : (
+          <div className="mt-6 space-y-4">
+            {filteredNotebook.map((item, idx) => {
+              const isSaved = (state.bookmarkedQuestionIds || []).includes(item.id);
+              return (
+                <div
+                  key={item.id}
+                  className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#24385C] dark:bg-[#122443]"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#64748B] dark:text-[#9FB0C8]">
+                    <span>
+                      #{idx + 1} · <strong className="text-[#102544] dark:text-[#FACC15]">{item.subjectName}</strong>
+                      {item.language ? ` · ${item.language}` : ''}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleBookmarkWithToast(item.id)}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                          isSaved
+                            ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-[#FACC15]'
+                            : 'border-[#E2E8F0] bg-[#F4F7FC] text-[#64748B] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-[#9FB0C8]'
+                        }`}
+                      >
+                        <Star className={`h-3.5 w-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                        <span>{isSaved ? 'Saved' : 'Save ⭐'}</span>
+                      </button>
+                      {notebookTab === 'mistakes' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            removeMistakeQuestion(item.id);
+                            showToast('Marked as learned!');
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>Got It (Remove)</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <h3 className="mt-2.5 text-base font-bold text-[#172033] dark:text-white">
+                    {item.question}
+                  </h3>
+                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {item.options.map((opt, oIdx) => {
+                      const isCorrect = oIdx === item.correctIndex;
+                      return (
+                        <div
+                          key={`${item.id}-${oIdx}`}
+                          className={`rounded-xl border px-3.5 py-2 text-sm ${
+                            isCorrect
+                              ? 'border-[#16A36A] bg-emerald-50 font-semibold text-emerald-950 dark:bg-emerald-950/40 dark:text-emerald-200'
+                              : 'border-[#E2E8F0] bg-[#F4F7FC] text-[#64748B] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-[#9FB0C8]'
+                          }`}
+                        >
+                          <span className="font-mono-num font-bold">{'ABCD'[oIdx]}.</span> {opt}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {item.explanation && (
+                    <div className="mt-3 rounded-xl border border-[#E2E8F0] bg-[#EDF2FA] p-3 text-xs leading-relaxed text-[#172033] sm:text-sm dark:border-[#24385C] dark:bg-[#0B1730] dark:text-[#CBD5E1]">
+                      <strong className="text-[#102544] dark:text-[#FACC15]">Explanation:</strong>{' '}
+                      {item.explanation}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8">
       {/* Header Card */}
@@ -1468,13 +2230,36 @@ export const TestsPage: React.FC = () => {
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm text-[#CBD5E1]">{t.tests.subtitle}</p>
         </div>
-        <Link
-          to="/battle"
-          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#FACC15] px-5 text-sm font-extrabold text-[#102544] shadow-xs transition-colors hover:bg-[#EAB308]"
-        >
-          <Swords className="h-4 w-4" />
-          <span>Live Quiz Battle (1v1)</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setNotebookTab('mistakes');
+              setView('notebook');
+            }}
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 text-sm font-bold text-white transition-colors hover:bg-white/20"
+          >
+            <Bookmark className="h-4 w-4 text-[#FACC15]" />
+            <span>
+              Mistake Bank ({mistakeQuestions.length}) · ⭐ ({bookmarkedQuestions.length})
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setView('omr_blank')}
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 text-sm font-bold text-white transition-colors hover:bg-white/20"
+          >
+            <CheckCircle2 className="h-4 w-4 text-[#FACC15]" />
+            <span>Blank OMR Sheet</span>
+          </button>
+          <Link
+            to="/battle"
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#FACC15] px-5 text-sm font-extrabold text-[#102544] shadow-xs transition-colors hover:bg-[#EAB308]"
+          >
+            <Swords className="h-4 w-4" />
+            <span>Live Quiz Battle (1v1)</span>
+          </Link>
+        </div>
       </div>
 
       {/* Filters Bar */}
@@ -1712,6 +2497,81 @@ export const TestsPage: React.FC = () => {
         </div>
 
         {customErr && <p className="mt-2 text-sm font-medium text-[#E5484D]">{customErr}</p>}
+      </div>
+
+      {/* Standalone Digital OMR Sheet Practice Builder */}
+      <div className="mt-6 rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs dark:border-[#24385C] dark:bg-[#122443]">
+        <div className="text-xs font-bold text-[#16A36A]">
+          Offline Paper Practice · WBP / PSC / WBCS / SSC
+        </div>
+        <h2 className="mt-1 font-display text-2xl font-extrabold text-[#102544] dark:text-white">
+          Digital OMR Bubble Sheet Mode
+        </h2>
+        <p className="mt-1 text-sm text-[#64748B] dark:text-[#9FB0C8]">
+          Practicing from a printed book or downloaded PDF? Use this timed OMR sheet with Pen Lock and instant answer-key scoring.
+        </p>
+
+        <div className="mt-5 flex flex-wrap items-center gap-4">
+          <label className="flex items-center gap-2 text-sm font-semibold text-[#172033] dark:text-[#F1F5F9]">
+            <span>Questions</span>
+            <select
+              value={blankOmrCount}
+              onChange={(e) => setBlankOmrCount(Number(e.target.value))}
+              className="h-10 rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] px-3 text-sm text-[#172033] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white"
+            >
+              {[20, 50, 100].map((n) => (
+                <option key={n} value={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex items-center gap-2 text-sm font-semibold text-[#172033] dark:text-[#F1F5F9]">
+            <span>Options</span>
+            <select
+              value={blankOmrOptions}
+              onChange={(e) => setBlankOmrOptions(Number(e.target.value) === 5 ? 5 : 4)}
+              className="h-10 rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] px-3 text-sm text-[#172033] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white"
+            >
+              <option value={4}>4 (A–D)</option>
+              <option value={5}>5 (A–E)</option>
+            </select>
+          </label>
+
+          <label className="flex items-center gap-2 text-sm font-semibold text-[#172033] dark:text-[#F1F5F9]">
+            <span>Minutes</span>
+            <select
+              value={blankOmrMins}
+              onChange={(e) => setBlankOmrMins(Number(e.target.value))}
+              className="h-10 rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] px-3 text-sm text-[#172033] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white"
+            >
+              {[15, 30, 60, 90].map((n) => (
+                <option key={n} value={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex items-center gap-2 text-sm font-semibold text-[#172033] dark:text-[#F1F5F9]">
+            <span>Neg. Marking</span>
+            <select
+              value={blankOmrNeg}
+              onChange={(e) => setBlankOmrNeg(Number(e.target.value))}
+              className="h-10 rounded-xl border border-[#E2E8F0] bg-[#F4F7FC] px-3 text-sm text-[#172033] dark:border-[#24385C] dark:bg-[#0B1730] dark:text-white"
+            >
+              <option value={0}>0 (None)</option>
+              <option value={0.25}>−0.25</option>
+              <option value={0.33}>−0.33</option>
+              <option value={0.5}>−0.50</option>
+            </select>
+          </label>
+
+          <button
+            type="button"
+            onClick={() => setView('omr_blank')}
+            className="h-10 rounded-xl bg-[#FACC15] px-5 text-sm font-bold text-[#102544] transition-colors hover:bg-[#EAB308]"
+          >
+            Open Blank OMR Sheet
+          </button>
+        </div>
       </div>
     </div>
   );

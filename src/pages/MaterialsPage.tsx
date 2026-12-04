@@ -15,6 +15,7 @@ export const MaterialsPage: React.FC = () => {
   const { state, t, toggleSaveMaterial, trackMaterialEngagement, showToast } = useApp();
   const [query, setQuery] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('All');
+  const [savedOnly, setSavedOnly] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [loadingPdfId, setLoadingPdfId] = useState<string | null>(null);
   const [previewPdf, setPreviewPdf] = useState<{
@@ -34,7 +35,13 @@ export const MaterialsPage: React.FC = () => {
     [publishedMaterials]
   );
 
+  const savedCount = useMemo(
+    () => publishedMaterials.filter((m) => state.savedMaterials.includes(m.id)).length,
+    [publishedMaterials, state.savedMaterials]
+  );
+
   const filtered = publishedMaterials.filter((m) => {
+    if (savedOnly && !state.savedMaterials.includes(m.id)) return false;
     const matchSub = subjectFilter === 'All' || m.subject === subjectFilter;
     const matchQ =
       !query.trim() ||
@@ -128,29 +135,49 @@ export const MaterialsPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="no-scrollbar mt-5 flex max-w-full flex-nowrap gap-1.5 overflow-x-auto rounded-xl border border-[#E2E8F0] bg-white p-1.5 sm:inline-flex sm:flex-wrap dark:border-[#24385C] dark:bg-[#122443]">
-        {subjects.map((sub) => (
-          <button
-            key={sub}
-            type="button"
-            onClick={() => {
-              setSubjectFilter(sub);
-              setVisibleCount(PAGE_SIZE);
-            }}
-            className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors sm:min-h-[36px] sm:text-sm ${
-              subjectFilter === sub
-                ? 'bg-[#102544] text-white dark:bg-[#FACC15] dark:text-[#102544]'
-                : 'text-[#64748B] hover:bg-[#EDF2FA] hover:text-[#102544] dark:text-[#9FB0C8] dark:hover:bg-[#16294B] dark:hover:text-white'
-            }`}
-          >
-            {sub === 'All' ? t.common.all : sub}
-          </button>
-        ))}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="no-scrollbar flex max-w-full flex-nowrap gap-1.5 overflow-x-auto rounded-xl border border-[#E2E8F0] bg-white p-1.5 sm:inline-flex sm:flex-wrap dark:border-[#24385C] dark:bg-[#122443]">
+          {subjects.map((sub) => (
+            <button
+              key={sub}
+              type="button"
+              onClick={() => {
+                setSubjectFilter(sub);
+                setVisibleCount(PAGE_SIZE);
+              }}
+              className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors sm:min-h-[36px] sm:text-sm ${
+                subjectFilter === sub
+                  ? 'bg-[#102544] text-white dark:bg-[#FACC15] dark:text-[#102544]'
+                  : 'text-[#64748B] hover:bg-[#EDF2FA] hover:text-[#102544] dark:text-[#9FB0C8] dark:hover:bg-[#16294B] dark:hover:text-white'
+              }`}
+            >
+              {sub === 'All' ? t.common.all : sub}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSavedOnly((prev) => !prev);
+            setVisibleCount(PAGE_SIZE);
+          }}
+          aria-pressed={savedOnly}
+          className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors sm:min-h-[36px] sm:text-sm ${
+            savedOnly
+              ? 'border-[#102544] bg-[#102544] text-[#FACC15] dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#102544]'
+              : 'border-[#E2E8F0] bg-white text-[#102544] hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#122443] dark:text-white dark:hover:bg-[#16294B]'
+          }`}
+        >
+          <Bookmark className={`h-3.5 w-3.5 ${savedOnly ? 'fill-current' : ''}`} />
+          <span>Saved</span>
+          <span className="font-mono-num">({savedCount})</span>
+        </button>
       </div>
 
       <div className="mt-6">
         {filtered.length === 0 ? (
-          <EmptyState onReset={() => { setQuery(''); setSubjectFilter('All'); setVisibleCount(PAGE_SIZE); }} />
+          <EmptyState onReset={() => { setQuery(''); setSubjectFilter('All'); setSavedOnly(false); setVisibleCount(PAGE_SIZE); }} />
         ) : (
           <>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

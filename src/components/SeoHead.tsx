@@ -106,6 +106,14 @@ const ROUTE_SEO_MAP: Array<{ match: (path: string) => boolean; meta: RouteSeoMet
     },
   },
   {
+    match: (p) => p.startsWith('/saved'),
+    meta: {
+      title: 'My Saved & Bookmarks – Learn With TG',
+      description:
+        'Access all your saved PDFs, bookmarked questions, video classes, current affairs, and job alerts in one place.',
+    },
+  },
+  {
     match: (p) => p.startsWith('/about'),
     meta: {
       title: 'About Learn With TG – Free Exam Preparation Platform',

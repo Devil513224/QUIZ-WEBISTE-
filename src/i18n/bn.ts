@@ -396,6 +396,7 @@ export const bn: TranslationSchema = {
       qb: 'প্রশ্ন ব্যাংক',
       quizzes: 'কুইজ',
       mocks: 'মক টেস্ট',
+      analytics: 'টেস্ট অ্যানালিটিক্স',
       flashcards: 'ফ্ল্যাশকার্ড',
       materials: 'স্টাডি ম্যাটেরিয়াল',
       courses: 'কোর্স',

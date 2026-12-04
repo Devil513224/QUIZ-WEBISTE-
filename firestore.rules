@@ -507,6 +507,36 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidTestAttempt(data) {
+      return data.keys().hasAll([
+          'id', 'testId', 'testName', 'mode', 'score', 'total',
+          'correct', 'incorrect', 'unanswered', 'accuracy',
+          'timeUsedSec', 'wrongQuestionIds', 'attemptedQuestionIds', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'testId', 'testName', 'mode', 'score', 'total',
+          'correct', 'incorrect', 'unanswered', 'accuracy',
+          'timeUsedSec', 'wrongQuestionIds', 'attemptedQuestionIds', 'uid', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.testId)
+        && data.testName is string && data.testName.size() >= 1 && data.testName.size() <= 160
+        && (data.mode == 'CBT' || data.mode == 'OMR')
+        && (data.score is int || data.score is float) && data.score >= -500 && data.score <= 5000
+        && data.total is int && data.total >= 1 && data.total <= 500
+        && data.correct is int && data.correct >= 0 && data.correct <= 500
+        && data.incorrect is int && data.incorrect >= 0 && data.incorrect <= 500
+        && data.unanswered is int && data.unanswered >= 0 && data.unanswered <= 500
+        && data.accuracy is int && data.accuracy >= 0 && data.accuracy <= 100
+        && data.timeUsedSec is int && data.timeUsedSec >= 1 && data.timeUsedSec <= 86400
+        && data.wrongQuestionIds is list && data.wrongQuestionIds.size() <= 200
+        && (data.wrongQuestionIds.size() == 0 || data.wrongQuestionIds[0] is string)
+        && data.attemptedQuestionIds is list && data.attemptedQuestionIds.size() <= 200
+        && (data.attemptedQuestionIds.size() == 0 || data.attemptedQuestionIds[0] is string)
+        && (!('uid' in data) || isValidId(data.uid))
+        && data.createdAt is timestamp;
+    }
+
     // Connection check document (get only)
     match /test/connection {
       allow get: if resource == null || resource.data.published == true || isAdmin() || isSignedIn();
@@ -950,6 +980,22 @@ service cloud.firestore {
             get(/databases/$(database)/documents/quizBattles/$(roomId)).data.hostUid == request.auth.uid)
         );
       }
+    }
+
+    // Per-submission Test & Question Analytics (Append-only create, Admin read/delete)
+    match /testAttempts/{attemptId} {
+      allow get: if isValidId(attemptId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(attemptId)
+        && isValidTestAttempt(incoming())
+        && incoming().id == attemptId
+        && (
+          (!('uid' in incoming()) && !isSignedIn()) ||
+          ('uid' in incoming() && isSignedIn() && incoming().uid == request.auth.uid)
+        )
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(attemptId) && isAdmin();
     }
   }
 }
