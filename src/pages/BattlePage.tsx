@@ -229,7 +229,10 @@ export const BattlePage: React.FC = () => {
     setShowReview(false);
 
     const roomRef = doc(db, 'quizBattles', activeRoomCode);
-    const playersCol = collection(db, 'quizBattles', activeRoomCode, 'players');
+    const playersCol = query(
+      collection(db, 'quizBattles', activeRoomCode, 'players'),
+      where('roomId', '==', activeRoomCode)
+    );
 
     const unsubRoom = onSnapshot(
       roomRef,

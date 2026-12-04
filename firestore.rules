@@ -630,13 +630,22 @@ service cloud.firestore {
       allow delete: if isValidId(materialId) && isAdmin();
 
       match /chunks/{chunkId} {
-        allow get, list: if isValidId(chunkId) && (
-          get(/databases/$(database)/documents/materials/$(materialId)).data.published == true || isAdmin()
+        allow get: if isValidId(materialId) && isValidId(chunkId) && (
+          isAdmin() || (
+            exists(/databases/$(database)/documents/materials/$(materialId)) &&
+            get(/databases/$(database)/documents/materials/$(materialId)).data.published == true
+          )
         );
-        allow create, update: if isValidId(chunkId) && isAdmin()
+        allow list: if isValidId(materialId) && (
+          isAdmin() || (
+            exists(/databases/$(database)/documents/materials/$(materialId)) &&
+            get(/databases/$(database)/documents/materials/$(materialId)).data.published == true
+          )
+        );
+        allow create, update: if isValidId(materialId) && isValidId(chunkId) && isAdmin()
           && isValidMaterialChunk(incoming())
           && incoming().updatedAt == request.time;
-        allow delete: if isValidId(chunkId) && isAdmin();
+        allow delete: if isValidId(materialId) && isValidId(chunkId) && isAdmin();
       }
     }
 

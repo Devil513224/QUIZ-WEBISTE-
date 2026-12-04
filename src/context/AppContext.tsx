@@ -2422,7 +2422,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const exists = state.materials.some((m) => m.id === id);
     try {
       const pendingChunks = Array.isArray(item.pendingPdfChunks) ? item.pendingPdfChunks : undefined;
-      const existingChunksSnap = await getDocs(collection(db, 'materials', id, 'chunks'));
+      const existingChunksSnap = exists
+        ? await getDocs(collection(db, 'materials', id, 'chunks'))
+        : null;
 
       if (pendingChunks && pendingChunks.length > 0) {
         await Promise.all(
@@ -2434,7 +2436,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             })
           )
         );
-        const staleDocs = existingChunksSnap.docs.filter((d) => {
+        const staleDocs = (existingChunksSnap?.docs || []).filter((d) => {
           const idx = Number.parseInt(d.id, 10);
           return !Number.isFinite(idx) || idx < 0 || idx >= pendingChunks.length;
         });
@@ -2442,17 +2444,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           await Promise.all(staleDocs.map((d) => deleteDoc(d.ref)));
         }
       } else if (!item.pdfChunkCount || item.pdfChunkCount <= 0) {
-        if (!existingChunksSnap.empty) {
+        if (existingChunksSnap && !existingChunksSnap.empty) {
           await Promise.all(existingChunksSnap.docs.map((d) => deleteDoc(d.ref)));
         }
       }
 
+      const cleanTitle = item.title.trim().slice(0, 180);
+      const cleanSubject = item.subject.trim().slice(0, 80);
       const payload: Record<string, unknown> = {
         id,
-        title: item.title.slice(0, 180),
-        subject: item.subject.slice(0, 80),
-        pages: Math.max(1, Math.min(5000, Number(item.pages) || 1)),
-        summary: item.summary.slice(0, 1200),
+        title: cleanTitle.length >= 2 ? cleanTitle : 'Study Material',
+        subject: cleanSubject.length >= 2 ? cleanSubject : 'General',
+        pages: Math.max(1, Math.min(5000, Math.round(Number(item.pages) || 1))),
+        summary: (item.summary || '').trim().slice(0, 1200),
         published: Boolean(item.published),
         updatedAt: serverTimestamp(),
       };
