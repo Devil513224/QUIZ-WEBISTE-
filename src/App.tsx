@@ -23,6 +23,9 @@ const VideosPage = lazy(() =>
 const FlashcardsPage = lazy(() =>
   import('./pages/FlashcardsPage').then((m) => ({ default: m.FlashcardsPage }))
 );
+const BattlePage = lazy(() =>
+  import('./pages/BattlePage').then((m) => ({ default: m.BattlePage }))
+);
 const TypingPage = lazy(() =>
   import('./pages/TypingPage').then((m) => ({ default: m.TypingPage }))
 );
@@ -83,6 +86,8 @@ export default function App() {
                 <Route path="/courses" element={<CoursesPage />} />
                 <Route path="/courses/:id" element={<CoursesPage />} />
                 <Route path="/videos" element={<VideosPage />} />
+                <Route path="/battle" element={<BattlePage />} />
+                <Route path="/battle/:roomCode" element={<BattlePage />} />
                 <Route path="/flashcards" element={<FlashcardsPage />} />
                 <Route path="/typing" element={<TypingPage />} />
                 <Route path="/affairs" element={<CurrentAffairsPage />} />

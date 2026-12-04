@@ -16,6 +16,7 @@ import {
   Newspaper,
   Search,
   Sparkles,
+  Swords,
   Trophy,
   Video,
 } from 'lucide-react';
@@ -661,6 +662,18 @@ export const HomePage: React.FC = () => {
                     {gkSelected === 1 ? t.home.dailyGkCorrect : t.home.dailyGkWrong}
                   </p>
                 )}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3.5 dark:border-[#24385C]">
+                  <span className="text-xs font-medium text-[#64748B] dark:text-[#9FB0C8]">
+                    Want to challenge friends live?
+                  </span>
+                  <Link
+                    to="/battle"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#102544] px-3.5 text-xs font-bold text-[#FACC15] transition-colors hover:bg-[#1B3A6B]"
+                  >
+                    <Swords className="h-3.5 w-3.5" />
+                    <span>1v1 Quiz Battle</span>
+                  </Link>
+                </div>
               </div>
             </div>
 

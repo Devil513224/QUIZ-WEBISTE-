@@ -22,6 +22,7 @@ import {
   Search,
   Shield,
   Sun,
+  Swords,
   Trophy,
   User,
   Video,
@@ -140,6 +141,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
   const moreLinks = useMemo(
     () => [
+      { to: '/battle', label: t.nav.battle, desc: '1v1 & Group live MCQ battle room', icon: Swords },
       { to: '/courses', label: t.nav.courses, desc: 'Structured course playlists & checklists', icon: Video },
       { to: '/flashcards', label: 'Flashcards', desc: 'Quick GK & static revision cards', icon: Layers },
       { to: '/typing', label: t.nav.typing, desc: 'SSC & Clerkship WPM speed test', icon: Keyboard },
@@ -550,6 +552,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                   {t.footer.toolsCol}
                 </h4>
                 <ul className="space-y-2.5 text-sm">
+                  <li><Link to="/battle" className="hover:text-[#FACC15]">{t.nav.battle}</Link></li>
                   <li><Link to="/flashcards" className="hover:text-[#FACC15]">Flashcards</Link></li>
                   <li><Link to="/typing" className="hover:text-[#FACC15]">{t.nav.typing}</Link></li>
                   <li><Link to="/planner" className="hover:text-[#FACC15]">{t.nav.planner}</Link></li>

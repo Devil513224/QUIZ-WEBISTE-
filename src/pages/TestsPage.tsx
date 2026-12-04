@@ -13,6 +13,7 @@ import {
   Maximize2,
   Minimize2,
   Search,
+  Swords,
   X,
 } from 'lucide-react';
 import {
@@ -1457,14 +1458,23 @@ export const TestsPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8">
       {/* Header Card */}
-      <div className="rounded-2xl border border-[#1B3A6B] bg-[#102544] p-6 text-white shadow-sm sm:p-8">
-        <div className="text-xs font-bold text-[#FACC15]">
-          CBT Mock Tests &amp; Daily Quizzes
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#1B3A6B] bg-[#102544] p-6 text-white shadow-sm sm:flex-row sm:items-center sm:p-8">
+        <div>
+          <div className="text-xs font-bold text-[#FACC15]">
+            CBT Mock Tests &amp; Daily Quizzes
+          </div>
+          <h1 className="mt-1.5 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
+            {t.tests.title}
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm text-[#CBD5E1]">{t.tests.subtitle}</p>
         </div>
-        <h1 className="mt-1.5 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
-          {t.tests.title}
-        </h1>
-        <p className="mt-1.5 max-w-2xl text-sm text-[#CBD5E1]">{t.tests.subtitle}</p>
+        <Link
+          to="/battle"
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#FACC15] px-5 text-sm font-extrabold text-[#102544] shadow-xs transition-colors hover:bg-[#EAB308]"
+        >
+          <Swords className="h-4 w-4" />
+          <span>Live Quiz Battle (1v1)</span>
+        </Link>
       </div>
 
       {/* Filters Bar */}

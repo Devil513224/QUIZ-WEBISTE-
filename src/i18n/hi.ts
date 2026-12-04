@@ -13,6 +13,7 @@ export const hi: TranslationSchema = {
     exams: 'परीक्षाएँ',
     mockTests: 'मॉक टेस्ट',
     quizzes: 'क्विज़',
+    battle: 'क्विज़ बैटल',
     materials: 'स्टडी मटेरियल',
     courses: 'कोर्स',
     videos: 'वीडियो',

@@ -13,6 +13,7 @@ export const bn: TranslationSchema = {
     exams: 'পরীক্ষা',
     mockTests: 'মক টেস্ট',
     quizzes: 'কুইজ',
+    battle: 'কুইজ ব্যাটল',
     materials: 'স্টাডি ম্যাটেরিয়াল',
     courses: 'কোর্স',
     videos: 'ভিডিও',

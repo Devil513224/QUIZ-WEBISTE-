@@ -11,6 +11,7 @@ export const en = {
     exams: 'Exams',
     mockTests: 'Mock Tests',
     quizzes: 'Quizzes',
+    battle: 'Quiz Battle',
     materials: 'Study Materials',
     courses: 'Courses',
     videos: 'Videos',

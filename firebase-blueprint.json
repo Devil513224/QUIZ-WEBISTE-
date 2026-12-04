@@ -412,6 +412,58 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "totalVisits", "updatedAt"]
+    },
+    "QuizBattle": {
+      "title": "QuizBattle",
+      "description": "Real-time 1v1 or Group Live Quiz Battle room keyed by a 6-character shareable room code.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[A-Z0-9]{6}$" },
+        "code": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[A-Z0-9]{6}$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "mode": { "type": "string", "enum": ["1v1", "group"] },
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "subjectKey": { "type": "string", "enum": ["all", "gk", "cs"] },
+        "language": { "type": "string", "enum": ["All", "English", "Bengali", "Hindi"] },
+        "questionIds": { "type": "array" },
+        "questionCount": { "type": "number" },
+        "secondsPerQuestion": { "type": "number" },
+        "maxPlayers": { "type": "number" },
+        "status": { "type": "string", "enum": ["waiting", "active", "finished"] },
+        "startedAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "code", "title", "mode", "hostUid", "hostName",
+        "subjectKey", "language", "questionIds", "questionCount",
+        "secondsPerQuestion", "maxPlayers", "status", "startedAtMs",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "QuizBattlePlayer": {
+      "title": "QuizBattlePlayer",
+      "description": "Per-participant real-time live quiz battle progress and scoreboard document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomId": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[A-Z0-9]{6}$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "isHost": { "type": "boolean" },
+        "score": { "type": "number" },
+        "correctCount": { "type": "number" },
+        "answeredCount": { "type": "number" },
+        "answers": { "type": "object" },
+        "finished": { "type": "boolean" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "roomId", "displayName", "isHost", "score",
+        "correctCount", "answeredCount", "answers", "finished",
+        "joinedAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -510,6 +562,14 @@
     "/videos/{videoId}": {
       "schema": { "$ref": "#/entities/Video" },
       "description": "YouTube educational video library items."
+    },
+    "/quizBattles/{roomId}": {
+      "schema": { "$ref": "#/entities/QuizBattle" },
+      "description": "Real-time 1v1 or Group Live Quiz Battle rooms keyed by 6-char room code."
+    },
+    "/quizBattles/{roomId}/players/{playerUid}": {
+      "schema": { "$ref": "#/entities/QuizBattlePlayer" },
+      "description": "Per-player live scoreboard and answer progress inside a Quiz Battle room."
     }
   }
 }

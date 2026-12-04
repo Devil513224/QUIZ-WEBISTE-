@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   Check,
@@ -52,8 +52,20 @@ export const AccountPage: React.FC<{ initialTab?: string }> = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [savedNote, setSavedNote] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+
+  const rawRedirect = searchParams.get('redirect') || '';
+  const safeRedirect =
+    rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '';
 
   const inAppBrowser = isInAppBrowser();
+
+  useEffect(() => {
+    if (authReady && firebaseUser && safeRedirect) {
+      navigate(safeRedirect, { replace: true });
+    }
+  }, [authReady, firebaseUser, safeRedirect, navigate]);
 
   useEffect(() => {
     setProfName(state.profile.name);

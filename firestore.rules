@@ -444,6 +444,63 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidQuizBattle(data) {
+      return data.keys().hasAll([
+          'id', 'code', 'title', 'mode', 'hostUid', 'hostName',
+          'subjectKey', 'language', 'questionIds', 'questionCount',
+          'secondsPerQuestion', 'maxPlayers', 'status', 'startedAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'code', 'title', 'mode', 'hostUid', 'hostName',
+          'subjectKey', 'language', 'questionIds', 'questionCount',
+          'secondsPerQuestion', 'maxPlayers', 'status', 'startedAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id.matches('^[A-Z0-9]{6}$')
+        && data.code is string && data.code == data.id
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && (data.mode == '1v1' || data.mode == 'group')
+        && isValidId(data.hostUid)
+        && data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 80
+        && (data.subjectKey == 'all' || data.subjectKey == 'gk' || data.subjectKey == 'cs')
+        && (data.language == 'All' || data.language == 'English' || data.language == 'Bengali' || data.language == 'Hindi')
+        && data.questionIds is list && data.questionIds.size() >= 1 && data.questionIds.size() <= 20 && data.questionIds[0] is string
+        && data.questionCount is int && data.questionCount >= 1 && data.questionCount <= 20 && data.questionCount == data.questionIds.size()
+        && data.secondsPerQuestion is int && data.secondsPerQuestion >= 10 && data.secondsPerQuestion <= 60
+        && data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 10
+        && (data.status == 'waiting' || data.status == 'active' || data.status == 'finished')
+        && (data.startedAtMs is int || data.startedAtMs is float) && data.startedAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuizBattlePlayer(data) {
+      return data.keys().hasAll([
+          'uid', 'roomId', 'displayName', 'isHost', 'score',
+          'correctCount', 'answeredCount', 'answers', 'finished',
+          'joinedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'roomId', 'displayName', 'isHost', 'score',
+          'correctCount', 'answeredCount', 'answers', 'finished',
+          'joinedAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidId(data.roomId)
+        && data.roomId.matches('^[A-Z0-9]{6}$')
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.isHost is bool
+        && data.score is int && data.score >= 0 && data.score <= 5000
+        && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 20
+        && data.answeredCount is int && data.answeredCount >= 0 && data.answeredCount <= 20
+        && data.answers is map && data.answers.size() <= 20
+        && data.finished is bool
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // Connection check document (get only)
     match /test/connection {
       allow get: if resource == null || resource.data.published == true || isAdmin() || isSignedIn();
@@ -782,6 +839,87 @@ service cloud.firestore {
           'duration', 'featured', 'published', 'updatedAt'
         ]);
       allow delete: if isValidId(videoId) && isAdmin();
+    }
+
+    // Live 1v1 & Group Quiz Battle Rooms (Signed-in multiplayer sync)
+    match /quizBattles/{roomId} {
+      allow get: if isValidId(roomId) && isSignedIn();
+      allow list: if isSignedIn() && (existing().hostUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(roomId)
+        && isSignedIn()
+        && isValidQuizBattle(incoming())
+        && incoming().id == roomId
+        && incoming().code == roomId
+        && incoming().hostUid == request.auth.uid
+        && incoming().status == 'waiting'
+        && incoming().startedAtMs == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(roomId)
+        && isSignedIn()
+        && isValidQuizBattle(incoming())
+        && incoming().id == existing().id
+        && incoming().code == existing().code
+        && incoming().hostUid == existing().hostUid
+        && incoming().questionCount == existing().questionCount
+        && incoming().secondsPerQuestion == existing().secondsPerQuestion
+        && incoming().maxPlayers == existing().maxPlayers
+        && incoming().questionIds == existing().questionIds
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().hostUid == request.auth.uid || isAdmin())
+        && (existing().status != 'finished' || isAdmin())
+        && (
+          (existing().status == 'waiting' && incoming().status == 'active' && incoming().startedAtMs > 0
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'startedAtMs', 'updatedAt'])) ||
+          ((existing().status == 'waiting' || existing().status == 'active') && incoming().status == 'finished'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isValidId(roomId) && isSignedIn() && (existing().hostUid == request.auth.uid || isAdmin());
+
+      match /players/{playerUid} {
+        allow get: if isValidId(roomId) && isValidId(playerUid) && isSignedIn()
+          && exists(/databases/$(database)/documents/quizBattles/$(roomId));
+        allow list: if isValidId(roomId) && isSignedIn() && existing().roomId == roomId;
+        allow create: if isValidId(roomId) && isValidId(playerUid)
+          && isOwner(playerUid)
+          && isValidQuizBattlePlayer(incoming())
+          && incoming().roomId == roomId
+          && incoming().uid == playerUid
+          && incoming().score == 0
+          && incoming().correctCount == 0
+          && incoming().answeredCount == 0
+          && incoming().answers.size() == 0
+          && incoming().finished == false
+          && incoming().joinedAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/quizBattles/$(roomId))
+          && get(/databases/$(database)/documents/quizBattles/$(roomId)).data.status == 'waiting'
+          && incoming().isHost == (get(/databases/$(database)/documents/quizBattles/$(roomId)).data.hostUid == request.auth.uid);
+        allow update: if isValidId(roomId) && isValidId(playerUid)
+          && isOwner(playerUid)
+          && isValidQuizBattlePlayer(incoming())
+          && incoming().roomId == existing().roomId
+          && incoming().uid == existing().uid
+          && incoming().isHost == existing().isHost
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().updatedAt == request.time
+          && existing().finished == false
+          && incoming().answeredCount >= existing().answeredCount
+          && incoming().correctCount >= existing().correctCount
+          && incoming().score >= existing().score
+          && exists(/databases/$(database)/documents/quizBattles/$(roomId))
+          && get(/databases/$(database)/documents/quizBattles/$(roomId)).data.status == 'active'
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'score', 'correctCount', 'answeredCount', 'answers', 'finished', 'updatedAt'
+          ]);
+        allow delete: if isValidId(roomId) && isValidId(playerUid) && isSignedIn() && (
+          isOwner(playerUid) ||
+          isAdmin() ||
+          (exists(/databases/$(database)/documents/quizBattles/$(roomId)) &&
+            get(/databases/$(database)/documents/quizBattles/$(roomId)).data.hostUid == request.auth.uid)
+        );
+      }
     }
   }
 }
