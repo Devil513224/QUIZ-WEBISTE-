@@ -200,52 +200,68 @@ export async function uploadMaterialPdf(
   };
 }
 
-const resolvedPdfBlobCache = new Map<string, string>();
+export interface ResolvedPdfPayload {
+  src: string;
+  bytes?: Uint8Array;
+}
+
+const resolvedPdfCache = new Map<string, ResolvedPdfPayload>();
 
 export function clearCachedMaterialPdf(materialId: string): void {
-  const existing = resolvedPdfBlobCache.get(materialId);
-  if (existing && existing.startsWith('blob:')) {
+  const existing = resolvedPdfCache.get(materialId);
+  if (existing?.src && existing.src.startsWith('blob:')) {
     try {
-      URL.revokeObjectURL(existing);
+      URL.revokeObjectURL(existing.src);
     } catch {
       // Ignore revoke error
     }
   }
-  resolvedPdfBlobCache.delete(materialId);
+  resolvedPdfCache.delete(materialId);
 }
 
-export function dataUrlToBlobUrl(dataUrl: string): string {
-  if (!dataUrl.startsWith('data:')) return dataUrl;
+function decodeDataUrlPdf(dataUrl: string): { mime: string; bytes: Uint8Array } | null {
+  if (!dataUrl.startsWith('data:')) return null;
   const commaIdx = dataUrl.indexOf(',');
-  if (commaIdx === -1) return dataUrl;
+  if (commaIdx === -1) return null;
   const meta = dataUrl.slice(5, commaIdx);
   const mime = meta.split(';')[0] || 'application/pdf';
-  const base64 = dataUrl.slice(commaIdx + 1);
+  const base64 = dataUrl.slice(commaIdx + 1).replace(/\s+/g, '');
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
     bytes[i] = binary.charCodeAt(i);
   }
-  return URL.createObjectURL(new Blob([bytes], { type: mime }));
+  return { mime, bytes };
 }
 
-export async function resolveMaterialPdfSrc(material: {
+export function dataUrlToBlobUrl(dataUrl: string): string {
+  const decoded = decodeDataUrlPdf(dataUrl);
+  if (!decoded) return dataUrl;
+  return URL.createObjectURL(
+    new Blob([decoded.bytes.buffer as ArrayBuffer], { type: decoded.mime })
+  );
+}
+
+export async function resolveMaterialPdfPayload(material: {
   id: string;
   pdfUrl?: string;
   pdfDataUrl?: string;
   pdfChunkCount?: number;
-}): Promise<string | null> {
-  if (material.pdfUrl) return material.pdfUrl;
+}): Promise<ResolvedPdfPayload | null> {
+  if (material.pdfUrl) return { src: material.pdfUrl };
 
-  const cached = resolvedPdfBlobCache.get(material.id);
+  const cached = resolvedPdfCache.get(material.id);
   if (cached) return cached;
 
   if (material.pdfDataUrl) {
-    const blobUrl = dataUrlToBlobUrl(material.pdfDataUrl);
-    if (blobUrl.startsWith('blob:')) {
-      resolvedPdfBlobCache.set(material.id, blobUrl);
-    }
-    return blobUrl;
+    const decoded = decodeDataUrlPdf(material.pdfDataUrl);
+    if (!decoded) return { src: material.pdfDataUrl };
+    const blobUrl = URL.createObjectURL(
+      new Blob([decoded.bytes.buffer as ArrayBuffer], { type: decoded.mime })
+    );
+    const payload: ResolvedPdfPayload = { src: blobUrl, bytes: decoded.bytes };
+    resolvedPdfCache.set(material.id, payload);
+    return payload;
   }
 
   if (material.pdfChunkCount && material.pdfChunkCount > 0 && isFirebaseConfigured && db) {
@@ -263,12 +279,25 @@ export async function resolveMaterialPdfSrc(material: {
       .sort((a, b) => a.index - b.index);
     const fullDataUrl = ordered.map((c) => c.data).join('');
     if (!fullDataUrl) return null;
-    const blobUrl = dataUrlToBlobUrl(fullDataUrl);
-    if (blobUrl.startsWith('blob:')) {
-      resolvedPdfBlobCache.set(material.id, blobUrl);
-    }
-    return blobUrl;
+    const decoded = decodeDataUrlPdf(fullDataUrl);
+    if (!decoded) return { src: fullDataUrl };
+    const blobUrl = URL.createObjectURL(
+      new Blob([decoded.bytes.buffer as ArrayBuffer], { type: decoded.mime })
+    );
+    const payload: ResolvedPdfPayload = { src: blobUrl, bytes: decoded.bytes };
+    resolvedPdfCache.set(material.id, payload);
+    return payload;
   }
 
   return null;
+}
+
+export async function resolveMaterialPdfSrc(material: {
+  id: string;
+  pdfUrl?: string;
+  pdfDataUrl?: string;
+  pdfChunkCount?: number;
+}): Promise<string | null> {
+  const payload = await resolveMaterialPdfPayload(material);
+  return payload?.src ?? null;
 }

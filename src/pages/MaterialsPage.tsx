@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Bookmark, Download, Eye, FileText, Loader2, X } from 'lucide-react';
+import { Bookmark, Download, Eye, FileText, Loader2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DemoLabel, EmptyState } from '../components/CommonUI';
+import { PdfViewerModal } from '../components/PdfViewerModal';
 import { type StudyMaterialItem } from '../data/demoData';
-import { resolveMaterialPdfSrc } from '../firebase';
+import { resolveMaterialPdfPayload, resolveMaterialPdfSrc } from '../firebase';
 
 const PAGE_SIZE = 8;
 
@@ -16,7 +17,12 @@ export const MaterialsPage: React.FC = () => {
   const [subjectFilter, setSubjectFilter] = useState('All');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [loadingPdfId, setLoadingPdfId] = useState<string | null>(null);
-  const [previewPdf, setPreviewPdf] = useState<{ title: string; src: string } | null>(null);
+  const [previewPdf, setPreviewPdf] = useState<{
+    mat: StudyMaterialItem;
+    title: string;
+    src: string;
+    bytes?: Uint8Array;
+  } | null>(null);
 
   const publishedMaterials = useMemo(
     () => state.materials.filter((m) => m.published),
@@ -81,12 +87,12 @@ export const MaterialsPage: React.FC = () => {
   const handlePreview = async (mat: StudyMaterialItem) => {
     setLoadingPdfId(mat.id);
     try {
-      const pdfSrc = await resolveMaterialPdfSrc(mat);
-      if (!pdfSrc) {
+      const payload = await resolveMaterialPdfPayload(mat);
+      if (!payload) {
         showToast('PDF file could not be loaded.');
         return;
       }
-      setPreviewPdf({ title: mat.title, src: pdfSrc });
+      setPreviewPdf({ mat, title: mat.title, src: payload.src, bytes: payload.bytes });
       void trackMaterialEngagement(mat.id, 'view');
     } catch {
       showToast('Could not open PDF preview right now.');
@@ -253,33 +259,16 @@ export const MaterialsPage: React.FC = () => {
         )}
       </div>
 
-      {/* Embedded PDF Reader Modal */}
+      {/* Embedded PDF.js Reader Modal */}
       {previewPdf && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-[#0B1730]/75 backdrop-blur-xs"
-            onClick={() => setPreviewPdf(null)}
-            aria-hidden="true"
-          />
-          <div className="relative z-10 flex h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-2xl dark:border-[#24385C] dark:bg-[#122443]">
-            <div className="flex items-center justify-between border-b border-[#1B3A6B] bg-[#102544] px-5 py-3.5 text-white">
-              <h3 className="font-display text-base font-bold">{previewPdf.title}</h3>
-              <button
-                type="button"
-                onClick={() => setPreviewPdf(null)}
-                aria-label={t.nav.close}
-                className="rounded-lg bg-white/10 p-1.5 text-white hover:bg-white/20"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <iframe
-              title={previewPdf.title}
-              src={previewPdf.src}
-              className="w-full flex-1 bg-[#F4F7FC] dark:bg-[#0B1730]"
-            />
-          </div>
-        </div>
+        <PdfViewerModal
+          title={previewPdf.title}
+          src={previewPdf.src}
+          bytes={previewPdf.bytes}
+          closeLabel={t.nav.close}
+          onDownload={() => void handleDownload(previewPdf.mat)}
+          onClose={() => setPreviewPdf(null)}
+        />
       )}
     </div>
   );
