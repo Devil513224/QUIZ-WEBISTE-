@@ -1,16 +1,21 @@
 import React, { useMemo, useState } from 'react';
-import { Bookmark, Download, Eye, FileText, X } from 'lucide-react';
+import { Bookmark, Download, Eye, FileText, Loader2, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DemoLabel, EmptyState } from '../components/CommonUI';
 import { type StudyMaterialItem } from '../data/demoData';
+import { resolveMaterialPdfSrc } from '../firebase';
 
 const PAGE_SIZE = 8;
+
+const hasAttachedPdf = (mat: StudyMaterialItem): boolean =>
+  Boolean(mat.pdfUrl || mat.pdfDataUrl || (mat.pdfChunkCount && mat.pdfChunkCount > 0));
 
 export const MaterialsPage: React.FC = () => {
   const { state, t, toggleSaveMaterial, showToast } = useApp();
   const [query, setQuery] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('All');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [loadingPdfId, setLoadingPdfId] = useState<string | null>(null);
   const [previewPdf, setPreviewPdf] = useState<{ title: string; src: string } | null>(null);
 
   const publishedMaterials = useMemo(
@@ -35,17 +40,27 @@ export const MaterialsPage: React.FC = () => {
   const shownMaterials = filtered.slice(0, visibleCount);
   const hasMore = filtered.length > visibleCount;
 
-  const handleDownload = (mat: StudyMaterialItem) => {
-    const pdfSrc = mat.pdfUrl || mat.pdfDataUrl;
-    if (pdfSrc) {
-      const a = document.createElement('a');
-      a.href = pdfSrc;
-      a.download = mat.fileName || `${mat.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      showToast(`Downloading ${mat.fileName || mat.title}…`);
-      return;
+  const handleDownload = async (mat: StudyMaterialItem) => {
+    if (hasAttachedPdf(mat)) {
+      setLoadingPdfId(mat.id);
+      try {
+        const pdfSrc = await resolveMaterialPdfSrc(mat);
+        if (pdfSrc) {
+          const a = document.createElement('a');
+          a.href = pdfSrc;
+          a.download = mat.fileName || `${mat.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.pdf`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          showToast(`Downloading ${mat.fileName || mat.title}…`);
+          return;
+        }
+      } catch {
+        showToast('Could not download the PDF right now. Please try again.');
+        return;
+      } finally {
+        setLoadingPdfId(null);
+      }
     }
 
     const content = `LEARN WITH TG - Study Material Summary\nTitle: ${mat.title}\nSubject: ${mat.subject}\n\nSummary:\n${mat.summary}\n\nNote: Sample summary. Admin can upload the full PDF file from Admin Panel.`;
@@ -59,6 +74,22 @@ export const MaterialsPage: React.FC = () => {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     showToast(t.hub.downloadToast.replace('{title}', mat.title));
+  };
+
+  const handlePreview = async (mat: StudyMaterialItem) => {
+    setLoadingPdfId(mat.id);
+    try {
+      const pdfSrc = await resolveMaterialPdfSrc(mat);
+      if (!pdfSrc) {
+        showToast('PDF file could not be loaded.');
+        return;
+      }
+      setPreviewPdf({ title: mat.title, src: pdfSrc });
+    } catch {
+      showToast('Could not open PDF preview right now.');
+    } finally {
+      setLoadingPdfId(null);
+    }
   };
 
   return (
@@ -116,14 +147,15 @@ export const MaterialsPage: React.FC = () => {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {shownMaterials.map((mat) => {
                 const isSaved = state.savedMaterials.includes(mat.id);
-                const pdfSrc = mat.pdfUrl || mat.pdfDataUrl;
+                const pdfAttached = hasAttachedPdf(mat);
+                const isBusy = loadingPdfId === mat.id;
                 return (
                   <div
                     key={mat.id}
                     className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs transition-all hover:border-[#102544]/40 hover:shadow-md dark:border-[#24385C] dark:bg-[#122443] dark:hover:border-[#FACC15]/50"
                   >
                     <div>
-                      {pdfSrc ? (
+                      {pdfAttached ? (
                         <span className="inline-flex items-center gap-1 text-xs font-bold text-[#16A36A]">
                           <FileText className="h-3.5 w-3.5" />
                           <span>{mat.fileName ? `PDF · ${mat.fileName}` : 'PDF Attached'}</span>
@@ -145,18 +177,24 @@ export const MaterialsPage: React.FC = () => {
                     <div className="mt-5 flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => handleDownload(mat)}
-                        className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#FACC15] px-3 text-xs font-bold text-[#102544] transition-transform active:scale-[0.98] hover:bg-[#EAB308] sm:h-9"
+                        disabled={isBusy}
+                        onClick={() => void handleDownload(mat)}
+                        className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#FACC15] px-3 text-xs font-bold text-[#102544] transition-transform active:scale-[0.98] hover:bg-[#EAB308] disabled:opacity-70 sm:h-9"
                       >
-                        <Download className="h-3.5 w-3.5" />
-                        <span>{t.hub.download}</span>
+                        {isBusy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Download className="h-3.5 w-3.5" />
+                        )}
+                        <span>{isBusy ? 'Loading…' : t.hub.download}</span>
                       </button>
-                      {pdfSrc && (
+                      {pdfAttached && (
                         <button
                           type="button"
-                          onClick={() => setPreviewPdf({ title: mat.title, src: pdfSrc })}
+                          disabled={isBusy}
+                          onClick={() => void handlePreview(mat)}
                           aria-label={`Preview ${mat.title}`}
-                          className="inline-flex h-11 min-w-[44px] items-center justify-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#EDF2FA] px-3 text-xs font-bold text-[#102544] hover:bg-[#E2E8F0] sm:h-9 sm:min-w-0 sm:px-2.5 dark:border-[#24385C] dark:bg-[#16294B] dark:text-white dark:hover:bg-[#1E355E]"
+                          className="inline-flex h-11 min-w-[44px] items-center justify-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#EDF2FA] px-3 text-xs font-bold text-[#102544] hover:bg-[#E2E8F0] disabled:opacity-70 sm:h-9 sm:min-w-0 sm:px-2.5 dark:border-[#24385C] dark:bg-[#16294B] dark:text-white dark:hover:bg-[#1E355E]"
                         >
                           <Eye className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                         </button>

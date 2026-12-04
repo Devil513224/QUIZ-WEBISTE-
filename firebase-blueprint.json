@@ -71,6 +71,8 @@
         "planner": { "type": "object" },
         "readNotifIds": { "type": "array" },
         "clearedNotifIds": { "type": "array" },
+        "favoriteVideos": { "type": "array" },
+        "recentVideos": { "type": "array" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "savedMaterials", "completedLessons", "syllabusChecked", "typingHistory", "testHistory", "planner", "readNotifIds", "clearedNotifIds", "updatedAt"]
@@ -145,6 +147,7 @@
         "fileSizeBytes": { "type": "number" },
         "pdfUrl": { "type": "string", "maxLength": 2048 },
         "pdfDataUrl": { "type": "string", "maxLength": 920000 },
+        "pdfChunkCount": { "type": "number" },
         "published": { "type": "boolean" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -163,6 +166,29 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "title", "description", "lessons", "published", "updatedAt"]
+    },
+    "Video": {
+      "title": "Video",
+      "description": "YouTube educational video managed in Admin Studio and streamed in the Videos section.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "youtubeUrl": { "type": "string", "maxLength": 512 },
+        "youtubeVideoId": { "type": "string", "minLength": 11, "maxLength": 11, "pattern": "^[a-zA-Z0-9_\\-]{11}$" },
+        "embedUrl": { "type": "string", "maxLength": 120 },
+        "thumbnailUrl": { "type": "string", "maxLength": 1024 },
+        "isShort": { "type": "boolean" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "tags": { "type": "array" },
+        "duration": { "type": "string", "maxLength": 24 },
+        "featured": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "youtubeUrl", "youtubeVideoId", "embedUrl", "category", "description", "tags", "featured", "published", "createdAt", "updatedAt"]
     },
     "CurrentAffair": {
       "title": "CurrentAffair",
@@ -480,6 +506,10 @@
     "/flashcards/{cardId}": {
       "schema": { "$ref": "#/entities/Flashcard" },
       "description": "Quick revision flip flashcards for competitive exam preparation."
+    },
+    "/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/Video" },
+      "description": "YouTube educational video library items."
     }
   }
 }

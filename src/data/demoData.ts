@@ -100,6 +100,8 @@ export interface StudyMaterialItem {
   fileSizeBytes?: number;
   pdfUrl?: string;
   pdfDataUrl?: string;
+  pdfChunkCount?: number;
+  pendingPdfChunks?: string[];
   published: boolean;
   updatedAt?: string;
 }
@@ -180,6 +182,39 @@ export interface TypingPassageItem {
   published: boolean;
   updatedAt?: string;
 }
+
+export interface VideoItem {
+  id: string;
+  title: string;
+  youtubeUrl: string;
+  youtubeVideoId: string;
+  embedUrl: string;
+  thumbnailUrl?: string;
+  isShort?: boolean;
+  category: string;
+  description: string;
+  tags: string[];
+  duration?: string;
+  featured: boolean;
+  published: boolean;
+  createdAtMs?: number;
+  updatedAt?: string;
+}
+
+export const DEFAULT_VIDEO_CATEGORIES: string[] = [
+  'General Knowledge',
+  'Indian Geography',
+  'Indian History',
+  'Biology',
+  'Human Body',
+  'Computer Knowledge',
+  'Java Programming',
+  'Science',
+  'Current Affairs',
+  'Competitive Exam Preparation',
+];
+
+export const INITIAL_VIDEOS: VideoItem[] = [];
 
 export const LOGO_URL = '/assets/aistudio/Learn_With_TG__Smart_Growth_Badge__1__04e13a98.png';
 

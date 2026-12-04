@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowDown,
@@ -14,9 +14,11 @@ import {
   Database,
   Download,
   Edit3,
+  ExternalLink,
   Eye,
   EyeOff,
   FileText,
+  Film,
   FolderTree,
   Globe,
   HelpCircle,
@@ -31,6 +33,7 @@ import {
   Menu,
   Moon,
   Newspaper,
+  Play,
   Plus,
   RefreshCw,
   Search,
@@ -38,6 +41,7 @@ import {
   ShieldAlert,
   Sliders,
   Sparkles,
+  Star,
   Sun,
   Trash2,
   TrendingUp,
@@ -64,12 +68,14 @@ import {
 } from '../context/AppContext';
 import { EmptyState, LoadingState } from '../components/CommonUI';
 import { WelcomeNotificationPopup } from '../components/SocialCommunity';
+import { YouTubePlayBadgeIcon, YouTubeThumbnail } from '../components/YouTubeMedia';
 import {
   type BannerItem,
   type CourseItem,
   type CurrentAffairItem,
   DEFAULT_PDF_BRANDING,
   DEFAULT_SITE_COMMUNITY,
+  DEFAULT_VIDEO_CATEGORIES,
   EXAM_CATEGORIES,
   type FlashcardItem,
   type JobUpdateItem,
@@ -82,12 +88,14 @@ import {
   type StudyMaterialItem,
   type TestDefinition,
   type TypingPassageItem,
+  type VideoItem,
 } from '../data/demoData';
 import { uploadMaterialPdf } from '../firebase';
 import { LANGUAGE_OPTIONS, type LanguageCode } from '../i18n';
 import { formatFirebaseAuthError, isInAppBrowser, isValidEmailFormat } from '../utils/authHelpers';
 import { parseBulkMcqs, SAMPLE_BULK_MCQ_TEXT } from '../utils/mcqParser';
 import { exportQuizToPdf, resizeImageFileToDataUrl } from '../utils/quizPdfExport';
+import { isValidHttpsUrl, parseYouTubeUrl } from '../utils/youtube';
 
 type SectionKey =
   | 'dash'
@@ -101,6 +109,7 @@ type SectionKey =
   | 'flashcards'
   | 'materials'
   | 'courses'
+  | 'videos'
   | 'affairs'
   | 'jobs'
   | 'typing'
@@ -179,6 +188,7 @@ const SECTION_GUIDE: Record<SectionKey, string> = {
   flashcards: 'Create and edit one-tap Quick Revision Flashcards for GK, Polity, History, Science, and Computer.',
   materials: 'Upload PDF study notes or attach external PDF links for students to read and save.',
   courses: 'Create free video/lesson courses and manage their lesson checklists.',
+  videos: 'Publish educational YouTube classes & Shorts with live URL parsing, thumbnails, categories, and featured flags.',
   affairs: 'Post Daily, Weekly, or Monthly current affairs headlines and summaries.',
   jobs: 'Publish government job vacancies, admit cards, results, answer keys, and exam dates.',
   typing: 'Add English, Bengali, or Hindi passages for the 60-second typing practice tool.',
@@ -219,6 +229,9 @@ export const AdminPage: React.FC = () => {
     deleteMaterialDoc,
     saveCourseDoc,
     deleteCourseDoc,
+    saveVideoDoc,
+    deleteVideoDoc,
+    videosRulePending,
     saveAffairDoc,
     deleteAffairDoc,
     saveJobDoc,
@@ -247,12 +260,21 @@ export const AdminPage: React.FC = () => {
     saveCommunityConfigDoc,
   } = useApp();
 
-  const [section, setSection] = useState<SectionKey>('dash');
+  const [searchParams] = useSearchParams();
+  const [section, setSection] = useState<SectionKey>(() => {
+    const raw = searchParams.get('section');
+    if (raw === 'tests') {
+      return searchParams.get('type') === 'Daily Quiz' ? 'quizzes' : 'mocks';
+    }
+    if (raw && raw in SECTION_GUIDE) return raw as SectionKey;
+    return 'dash';
+  });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarSearch, setSidebarSearch] = useState('');
   const [settingsTab, setSettingsTab] = useState<'pdf' | 'social' | 'catalog'>('pdf');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
+  const [videoCategoryFilter, setVideoCategoryFilter] = useState<string>('all');
   const [page, setPage] = useState(1);
   const [dashboardCounts, setDashboardCounts] = useState<DashboardCountsData | null>(null);
   const [countsLoading, setCountsLoading] = useState(false);
@@ -299,6 +321,18 @@ export const AdminPage: React.FC = () => {
   useEffect(() => {
     setCommunityDraft(state.communityConfig);
   }, [state.communityConfig]);
+
+  useEffect(() => {
+    const raw = searchParams.get('section');
+    if (!raw) return;
+    if (raw === 'tests') {
+      setSection(searchParams.get('type') === 'Daily Quiz' ? 'quizzes' : 'mocks');
+      return;
+    }
+    if (raw in SECTION_GUIDE) {
+      setSection(raw as SectionKey);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (!isSuperAdmin && (section === 'sitesettings' || section === 'logs')) {
@@ -358,6 +392,13 @@ export const AdminPage: React.FC = () => {
   });
   const [materialModal, setMaterialModal] = useState<{ mode: 'add' | 'edit'; item: StudyMaterialItem } | null>(null);
   const [courseModal, setCourseModal] = useState<{ mode: 'add' | 'edit'; item: CourseItem; lessonsText: string } | null>(null);
+  const [videoModal, setVideoModal] = useState<{
+    mode: 'add' | 'edit';
+    item: VideoItem;
+    tagsText: string;
+    showLivePreview: boolean;
+    formError: string | null;
+  } | null>(null);
   const [affairModal, setAffairModal] = useState<{ mode: 'add' | 'edit'; item: CurrentAffairItem } | null>(null);
   const [jobModal, setJobModal] = useState<{ mode: 'add' | 'edit'; item: JobUpdateItem } | null>(null);
   const [typingModal, setTypingModal] = useState<{ mode: 'add' | 'edit'; item: TypingPassageItem } | null>(null);
@@ -507,6 +548,53 @@ export const AdminPage: React.FC = () => {
         (!q || c.title.toLowerCase().includes(q) || c.description.toLowerCase().includes(q))
     );
   }, [state.courses, searchTerm, statusFilter]);
+
+  const videoCategoryChoices = useMemo(() => {
+    const seen = new Map<string, string>();
+    const add = (val: string) => {
+      const clean = val.trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (!seen.has(key)) seen.set(key, clean);
+    };
+    (state.adminTables.categories || [])
+      .filter((c) => c.pub !== false)
+      .forEach((c) => add(String(c.name || '')));
+    DEFAULT_VIDEO_CATEGORIES.forEach(add);
+    state.videos.forEach((v) => add(v.category));
+    return Array.from(seen.values());
+  }, [state.adminTables.categories, state.videos]);
+
+  const videoFiltered = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return state.videos.filter(
+      (v) =>
+        matchesStatus(v.published) &&
+        (videoCategoryFilter === 'all' ||
+          v.category.toLowerCase() === videoCategoryFilter.toLowerCase()) &&
+        (!q ||
+          v.title.toLowerCase().includes(q) ||
+          v.category.toLowerCase().includes(q) ||
+          v.youtubeVideoId.toLowerCase().includes(q) ||
+          v.tags.some((tItem) => tItem.toLowerCase().includes(q)))
+    );
+  }, [state.videos, searchTerm, statusFilter, videoCategoryFilter]);
+
+  const parsedVideoPreview = useMemo(
+    () => (videoModal ? parseYouTubeUrl(videoModal.item.youtubeUrl) : null),
+    [videoModal?.item.youtubeUrl]
+  );
+
+  const duplicateVideoMatch = useMemo(() => {
+    if (!videoModal || !parsedVideoPreview?.valid) return null;
+    return (
+      state.videos.find(
+        (v) =>
+          v.id !== videoModal.item.id &&
+          v.youtubeVideoId === parsedVideoPreview.videoId
+      ) || null
+    );
+  }, [videoModal, parsedVideoPreview, state.videos]);
 
   const affairFiltered = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -842,6 +930,12 @@ export const AdminPage: React.FC = () => {
           icon: <Video className="h-4 w-4" />,
           count: state.courses.length,
         },
+        {
+          key: 'videos',
+          label: t.admin.sections.videos,
+          icon: <YouTubePlayBadgeIcon className="h-4 w-4" />,
+          count: state.videos.length,
+        },
       ],
     },
     {
@@ -953,12 +1047,14 @@ export const AdminPage: React.FC = () => {
     setSidebarOpen(false);
     setSearchTerm('');
     setStatusFilter('all');
+    setVideoCategoryFilter('all');
     setPage(1);
   };
 
   const resetFilters = () => {
     setSearchTerm('');
     setStatusFilter('all');
+    setVideoCategoryFilter('all');
     setPage(1);
   };
 
@@ -1044,6 +1140,7 @@ export const AdminPage: React.FC = () => {
       else if (kind === 'flashcards') await deleteFlashcardDoc(id);
       else if (kind === 'materials') await deleteMaterialDoc(id);
       else if (kind === 'courses') await deleteCourseDoc(id);
+      else if (kind === 'videos') await deleteVideoDoc(id);
       else if (kind === 'affairs') await deleteAffairDoc(id);
       else if (kind === 'jobs') await deleteJobDoc(id);
       else if (kind === 'typing') await deleteTypingPassageDoc(id);
@@ -1075,6 +1172,9 @@ export const AdminPage: React.FC = () => {
       } else if (kind === 'courses') {
         const crs = state.courses.find((item) => item.id === id);
         if (crs) await saveCourseDoc({ ...crs, published: false }, 'unpublish');
+      } else if (kind === 'videos') {
+        const vid = state.videos.find((item) => item.id === id);
+        if (vid) await saveVideoDoc({ ...vid, published: false }, 'unpublish');
       }
       showToast('Unpublished (moved to Draft).');
       setDeleteTarget(null);
@@ -1451,6 +1551,38 @@ export const AdminPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() =>
+                      setVideoModal({
+                        mode: 'add',
+                        item: {
+                          id: `vid_${Date.now()}`,
+                          title: '',
+                          youtubeUrl: '',
+                          youtubeVideoId: '',
+                          embedUrl: '',
+                          thumbnailUrl: '',
+                          isShort: false,
+                          category: videoCategoryChoices[0] || 'General Knowledge',
+                          description: '',
+                          tags: [],
+                          duration: '',
+                          featured: false,
+                          published: true,
+                        },
+                        tagsText: '',
+                        showLivePreview: false,
+                        formError: null,
+                      })
+                    }
+                    className="flex flex-col items-start gap-1 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left transition-colors hover:border-[#102544] hover:bg-[#eef2f8] dark:border-[#24385c] dark:bg-[#16294b] dark:hover:border-[#facc15]"
+                  >
+                    <YouTubePlayBadgeIcon className="h-4 w-4 text-[#102544] dark:text-[#facc15]" />
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">Add Video</span>
+                    <span className="text-[11px] text-slate-500 dark:text-[#9fb0c8]">YouTube class / Short</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
                       setAffairModal({
                         mode: 'add',
                         item: {
@@ -1630,6 +1762,15 @@ export const AdminPage: React.FC = () => {
                         dashboardCounts !== null
                           ? `${dashboardCounts.coursesPublished}/${dashboardCounts.coursesTotal} live`
                           : `${state.courses.length} items`,
+                    },
+                    {
+                      key: 'videos' as SectionKey,
+                      title: 'Videos',
+                      hint: 'YouTube classes & Shorts',
+                      stat:
+                        dashboardCounts !== null
+                          ? `${dashboardCounts.videosPublished}/${dashboardCounts.videosTotal} live`
+                          : `${state.videos.length} items`,
                     },
                     {
                       key: 'affairs' as SectionKey,
@@ -2668,9 +2809,16 @@ export const AdminPage: React.FC = () => {
                               {m.subject}
                             </td>
                             <td className="px-4 py-3 text-xs">
-                              {m.pdfUrl || m.pdfDataUrl ? (
+                              {m.pdfUrl || m.pdfDataUrl || (m.pdfChunkCount && m.pdfChunkCount > 0) ? (
                                 <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                                   {m.fileName || 'PDF Uploaded'}
+                                  {m.fileSizeBytes
+                                    ? ` · ${
+                                        m.fileSizeBytes >= 1024 * 1024
+                                          ? `${(m.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB`
+                                          : `${Math.round(m.fileSizeBytes / 1024)} KB`
+                                      }`
+                                    : ''}
                                 </span>
                               ) : (
                                 <span className="text-slate-400">Summary only</span>
@@ -2800,6 +2948,258 @@ export const AdminPage: React.FC = () => {
                                     id: c.id,
                                     label: c.title,
                                     isPublished: c.published,
+                                  })
+                                }
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                <PaginationBar page={safePage} totalPages={totalPages} totalCount={totalCount} onPageChange={setPage} />
+              </div>
+            );
+          })()}
+
+          {/* 6B. YOUTUBE VIDEOS LIBRARY */}
+          {section === 'videos' && (() => {
+            const { slice, totalPages, safePage, totalCount } = paginate(videoFiltered);
+            return (
+              <div className="space-y-4">
+                {videosRulePending && (
+                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs font-medium text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <div>
+                      <strong>Firestore rule publish pending:</strong> Deploy the updated{' '}
+                      <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-[11px] dark:bg-amber-900/50">
+                        videos
+                      </code>{' '}
+                      rule in <code className="font-mono text-[11px]">firestore.rules</code> via Firebase Console so published videos sync publicly for all students.
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <SearchBar
+                      value={searchTerm}
+                      onChange={(v) => {
+                        setSearchTerm(v);
+                        setPage(1);
+                      }}
+                    />
+                    <select
+                      aria-label="Filter by category"
+                      value={videoCategoryFilter}
+                      onChange={(e) => {
+                        setVideoCategoryFilter(e.target.value);
+                        setPage(1);
+                      }}
+                      className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 dark:border-[#24385c] dark:bg-[#122443] dark:text-white"
+                    >
+                      <option value="all">All Categories</option>
+                      {videoCategoryChoices.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                    <StatusFilter
+                      value={statusFilter}
+                      onChange={(v) => {
+                        setStatusFilter(v);
+                        setPage(1);
+                      }}
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      to="/videos"
+                      className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-[#102544] hover:bg-slate-50 dark:border-[#24385c] dark:bg-[#122443] dark:text-[#facc15]"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      <span>Open Videos Page</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setVideoModal({
+                          mode: 'add',
+                          item: {
+                            id: `vid_${Date.now()}`,
+                            title: '',
+                            youtubeUrl: '',
+                            youtubeVideoId: '',
+                            embedUrl: '',
+                            thumbnailUrl: '',
+                            isShort: false,
+                            category: videoCategoryChoices[0] || 'General Knowledge',
+                            description: '',
+                            tags: [],
+                            duration: '',
+                            featured: false,
+                            published: true,
+                          },
+                          tagsText: '',
+                          showLivePreview: false,
+                          formError: null,
+                        })
+                      }
+                      className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#102544] px-4 text-sm font-bold text-white hover:bg-[#1b3a6b] dark:bg-[#facc15] dark:text-[#102544]"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>Add Video</span>
+                    </button>
+                  </div>
+                </div>
+
+                {slice.length === 0 ? (
+                  <EmptyState
+                    title={state.videos.length === 0 ? 'No YouTube videos added yet' : undefined}
+                    subtitle={
+                      state.videos.length === 0
+                        ? 'Click "Add Video" to publish your first YouTube class or educational Short.'
+                        : undefined
+                    }
+                    onAction={
+                      state.videos.length === 0
+                        ? () =>
+                            setVideoModal({
+                              mode: 'add',
+                              item: {
+                                id: `vid_${Date.now()}`,
+                                title: '',
+                                youtubeUrl: '',
+                                youtubeVideoId: '',
+                                embedUrl: '',
+                                thumbnailUrl: '',
+                                isShort: false,
+                                category: videoCategoryChoices[0] || 'General Knowledge',
+                                description: '',
+                                tags: [],
+                                duration: '',
+                                featured: false,
+                                published: true,
+                              },
+                              tagsText: '',
+                              showLivePreview: false,
+                              formError: null,
+                            })
+                        : undefined
+                    }
+                    actionLabel={state.videos.length === 0 ? 'Add First Video' : undefined}
+                    onReset={state.videos.length > 0 ? resetFilters : undefined}
+                  />
+                ) : (
+                  <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-[#24385c] dark:bg-[#122443]">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500 dark:border-[#24385c] dark:bg-[#16294b] dark:text-[#9fb0c8]">
+                        <tr>
+                          <th className="px-4 py-3">Preview</th>
+                          <th className="px-4 py-3">Title &amp; YouTube ID</th>
+                          <th className="px-4 py-3">Category</th>
+                          <th className="px-4 py-3">Featured</th>
+                          <th className="px-4 py-3">{t.common.status}</th>
+                          <th className="px-4 py-3">Updated</th>
+                          <th className="px-4 py-3 text-right">{t.common.actions}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 dark:divide-[#24385c]">
+                        {slice.map((vid) => (
+                          <tr key={vid.id}>
+                            <td className="px-4 py-3">
+                              <div className="relative aspect-video w-28 overflow-hidden rounded-lg bg-[#102544]">
+                                <YouTubeThumbnail
+                                  videoId={vid.youtubeVideoId}
+                                  customThumbnailUrl={vid.thumbnailUrl}
+                                  title={vid.title}
+                                  isShort={vid.isShort}
+                                />
+                                {vid.isShort && (
+                                  <span className="absolute left-1 top-1 rounded bg-[#102544]/90 px-1 py-0.5 text-[9px] font-bold text-[#facc15]">
+                                    SHORT
+                                  </span>
+                                )}
+                                {vid.duration && (
+                                  <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 font-mono-num text-[9px] font-bold text-white">
+                                    {vid.duration}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="max-w-xs px-4 py-3">
+                              <div className="line-clamp-2 font-semibold text-slate-900 dark:text-white">
+                                {vid.title}
+                              </div>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono-num text-[11px] text-slate-500 dark:text-[#9fb0c8]">
+                                <span>ID: {vid.youtubeVideoId}</span>
+                                {vid.tags.slice(0, 3).map((tag) => (
+                                  <span key={tag} className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-[#16294b]">
+                                    #{tag}
+                                  </span>
+                                ))}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <span className="inline-block rounded-md bg-[#eef2f8] px-2 py-0.5 text-xs font-semibold text-[#102544] dark:bg-[#16294b] dark:text-[#facc15]">
+                                {vid.category}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void saveVideoDoc(
+                                    { ...vid, featured: !vid.featured },
+                                    'update'
+                                  )
+                                }
+                                title={vid.featured ? 'Remove featured flag' : 'Mark as featured'}
+                                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                                  vid.featured
+                                    ? 'bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-950/60 dark:text-amber-300'
+                                    : 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-[#16294b] dark:text-[#9fb0c8]'
+                                }`}
+                              >
+                                <Star className={`h-3.5 w-3.5 ${vid.featured ? 'fill-current' : ''}`} />
+                                <span>{vid.featured ? 'Featured' : 'Normal'}</span>
+                              </button>
+                            </td>
+                            <td className="px-4 py-3">
+                              <PublishToggleButton
+                                published={vid.published}
+                                onToggle={() =>
+                                  void saveVideoDoc(
+                                    { ...vid, published: !vid.published },
+                                    vid.published ? 'unpublish' : 'publish'
+                                  )
+                                }
+                              />
+                            </td>
+                            <td className="px-4 py-3 font-mono-num text-xs text-slate-500 dark:text-[#9fb0c8]">
+                              {vid.updatedAt || '—'}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              <ActionButtons
+                                onEdit={() =>
+                                  setVideoModal({
+                                    mode: 'edit',
+                                    item: { ...vid },
+                                    tagsText: (vid.tags || []).join(', '),
+                                    showLivePreview: false,
+                                    formError: null,
+                                  })
+                                }
+                                onDelete={() =>
+                                  setDeleteTarget({
+                                    kind: 'videos',
+                                    id: vid.id,
+                                    label: vid.title,
+                                    isPublished: vid.published,
                                   })
                                 }
                               />
@@ -4585,7 +4985,8 @@ export const AdminPage: React.FC = () => {
           deleteTarget.kind === 'qb' ||
           deleteTarget.kind === 'quizzes' ||
           deleteTarget.kind === 'mocks' ||
-          deleteTarget.kind === 'courses';
+          deleteTarget.kind === 'courses' ||
+          deleteTarget.kind === 'videos';
         return (
           <ModalShell title={t.admin.deleteConfirmTitle} onClose={() => setDeleteTarget(null)}>
             <p className="text-sm text-slate-600 dark:text-[#9fb0c8]">
@@ -5694,6 +6095,7 @@ export const AdminPage: React.FC = () => {
             onSubmit={async (e) => {
               e.preventDefault();
               if (!materialModal.item.title.trim()) return;
+              setPdfUploadError(null);
               setSavingBusy(true);
               try {
                 await saveMaterialDoc(
@@ -5702,6 +6104,15 @@ export const AdminPage: React.FC = () => {
                 );
                 setMaterialModal(null);
                 showToast('Study material saved to Firebase!');
+              } catch (err) {
+                const msg = err instanceof Error ? err.message : String(err);
+                if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
+                  setPdfUploadError(
+                    'Permission denied: Deploy the updated firestore.rules in Firebase Console to save 2 MB chunked PDFs.'
+                  );
+                } else {
+                  setPdfUploadError('Could not save study material. Check your connection and try again.');
+                }
               } finally {
                 setSavingBusy(false);
               }
@@ -5757,10 +6168,10 @@ export const AdminPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Real PDF File Picker */}
+            {/* Real PDF File Picker (up to 2 MB, lossless) */}
             <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 dark:border-[#24385c] dark:bg-[#16294b]">
               <label className="mb-1 block text-xs font-semibold text-slate-800 dark:text-slate-100">
-                Upload PDF File (.pdf)
+                Upload PDF File (.pdf · up to 2 MB)
               </label>
               <input
                 type="file"
@@ -5783,6 +6194,8 @@ export const AdminPage: React.FC = () => {
                               fileSizeBytes: uploaded.fileSizeBytes,
                               pdfUrl: uploaded.pdfUrl,
                               pdfDataUrl: uploaded.pdfDataUrl,
+                              pdfChunkCount: uploaded.pdfChunks ? uploaded.pdfChunks.length : undefined,
+                              pendingPdfChunks: uploaded.pdfChunks,
                             },
                           }
                         : null
@@ -5800,7 +6213,7 @@ export const AdminPage: React.FC = () => {
               />
               {pdfUploading && (
                 <p className="mt-1.5 text-xs font-medium text-[#102544] dark:text-[#facc15]">
-                  Uploading PDF to Firebase…
+                  Preparing PDF for Firebase…
                 </p>
               )}
               {pdfUploadError && (
@@ -5808,34 +6221,43 @@ export const AdminPage: React.FC = () => {
                   {pdfUploadError}
                 </p>
               )}
-              {(materialModal.item.pdfUrl || materialModal.item.pdfDataUrl) && !pdfUploading && (
-                <div className="mt-2 flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-400">
-                  <span>
-                    Attached: <strong>{materialModal.item.fileName || 'Document.pdf'}</strong>
-                    {materialModal.item.fileSizeBytes
-                      ? ` (${Math.round(materialModal.item.fileSizeBytes / 1024)} KB)`
-                      : ''}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setMaterialModal({
-                        ...materialModal,
-                        item: {
-                          ...materialModal.item,
-                          fileName: undefined,
-                          fileSizeBytes: undefined,
-                          pdfUrl: undefined,
-                          pdfDataUrl: undefined,
-                        },
-                      })
-                    }
-                    className="font-semibold text-red-600 hover:underline dark:text-red-400"
-                  >
-                    Remove PDF
-                  </button>
-                </div>
-              )}
+              {(materialModal.item.pdfUrl ||
+                materialModal.item.pdfDataUrl ||
+                (materialModal.item.pdfChunkCount && materialModal.item.pdfChunkCount > 0)) &&
+                !pdfUploading && (
+                  <div className="mt-2 flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-400">
+                    <span>
+                      Attached: <strong>{materialModal.item.fileName || 'Document.pdf'}</strong>
+                      {materialModal.item.fileSizeBytes
+                        ? ` (${
+                            materialModal.item.fileSizeBytes >= 1024 * 1024
+                              ? `${(materialModal.item.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB`
+                              : `${Math.round(materialModal.item.fileSizeBytes / 1024)} KB`
+                          })`
+                        : ''}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setMaterialModal({
+                          ...materialModal,
+                          item: {
+                            ...materialModal.item,
+                            fileName: undefined,
+                            fileSizeBytes: undefined,
+                            pdfUrl: undefined,
+                            pdfDataUrl: undefined,
+                            pdfChunkCount: undefined,
+                            pendingPdfChunks: undefined,
+                          },
+                        })
+                      }
+                      className="font-semibold text-red-600 hover:underline dark:text-red-400"
+                    >
+                      Remove PDF
+                    </button>
+                  </div>
+                )}
             </div>
 
             <div>
@@ -5976,6 +6398,378 @@ export const AdminPage: React.FC = () => {
               >
                 {savingBusy ? 'Saving…' : t.common.save}
               </button>
+            </div>
+          </form>
+        </ModalShell>
+      )}
+
+      {/* YouTube Video Modal (Add / Edit with Live URL Parsing & Preview) */}
+      {videoModal && (
+        <ModalShell
+          title={videoModal.mode === 'add' ? 'Add YouTube Video' : 'Edit YouTube Video'}
+          onClose={() => setVideoModal(null)}
+          maxWidthClass="max-w-4xl"
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const parsed = parseYouTubeUrl(videoModal.item.youtubeUrl);
+              if (!parsed.valid) {
+                setVideoModal({ ...videoModal, formError: parsed.error });
+                return;
+              }
+              if (videoModal.item.title.trim().length < 2) {
+                setVideoModal({
+                  ...videoModal,
+                  formError: 'Video title must be at least 2 characters.',
+                });
+                return;
+              }
+              const customThumb = (videoModal.item.thumbnailUrl || '').trim();
+              if (customThumb && !isValidHttpsUrl(customThumb)) {
+                setVideoModal({
+                  ...videoModal,
+                  formError: 'Custom thumbnail URL must start with https://',
+                });
+                return;
+              }
+
+              const tags = videoModal.tagsText
+                .split(',')
+                .map((tag) => tag.trim())
+                .filter(Boolean)
+                .slice(0, 15);
+
+              setSavingBusy(true);
+              try {
+                await saveVideoDoc(
+                  {
+                    ...videoModal.item,
+                    youtubeUrl: parsed.normalizedUrl,
+                    youtubeVideoId: parsed.videoId,
+                    embedUrl: parsed.embedUrl,
+                    isShort: parsed.isShort,
+                    thumbnailUrl: customThumb,
+                    tags,
+                  },
+                  videoModal.mode === 'add' ? 'create' : 'update'
+                );
+                setVideoModal(null);
+                showToast('Video saved to Firebase!');
+              } catch (err) {
+                setVideoModal({
+                  ...videoModal,
+                  formError: err instanceof Error ? err.message : 'Unable to save video.',
+                });
+              } finally {
+                setSavingBusy(false);
+              }
+            }}
+            className="grid grid-cols-1 gap-5 lg:grid-cols-12"
+          >
+            {/* Left Form Inputs */}
+            <div className="space-y-3 lg:col-span-7">
+              {videoModal.formError && (
+                <div className="flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 p-3 text-xs font-semibold text-red-800 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{videoModal.formError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold">
+                  Video Title <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={180}
+                  placeholder="e.g. Indian Polity Complete Constitution Class 1"
+                  value={videoModal.item.title}
+                  onChange={(e) =>
+                    setVideoModal({
+                      ...videoModal,
+                      formError: null,
+                      item: { ...videoModal.item, title: e.target.value },
+                    })
+                  }
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm dark:border-[#24385c] dark:bg-[#16294b] dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold">
+                  YouTube Video URL <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="url"
+                  required
+                  placeholder="https://www.youtube.com/watch?v=... or youtu.be/... or /shorts/..."
+                  value={videoModal.item.youtubeUrl}
+                  onChange={(e) =>
+                    setVideoModal({
+                      ...videoModal,
+                      formError: null,
+                      showLivePreview: false,
+                      item: { ...videoModal.item, youtubeUrl: e.target.value },
+                    })
+                  }
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm dark:border-[#24385c] dark:bg-[#16294b] dark:text-white"
+                />
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-[#9fb0c8]">
+                  Supports <code className="font-mono">watch?v=</code>,{' '}
+                  <code className="font-mono">youtu.be/</code>,{' '}
+                  <code className="font-mono">shorts/</code>,{' '}
+                  <code className="font-mono">embed/</code>, and{' '}
+                  <code className="font-mono">live/</code> links.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">
+                    Category <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    required
+                    value={videoModal.item.category}
+                    onChange={(e) =>
+                      setVideoModal({
+                        ...videoModal,
+                        item: { ...videoModal.item, category: e.target.value },
+                      })
+                    }
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm dark:border-[#24385c] dark:bg-[#16294b] dark:text-white"
+                  >
+                    {videoCategoryChoices.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">
+                    Duration (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={24}
+                    placeholder="e.g. 18:45"
+                    value={videoModal.item.duration || ''}
+                    onChange={(e) =>
+                      setVideoModal({
+                        ...videoModal,
+                        item: { ...videoModal.item, duration: e.target.value },
+                      })
+                    }
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm dark:border-[#24385c] dark:bg-[#16294b] dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold">Description</label>
+                <textarea
+                  rows={3}
+                  maxLength={1500}
+                  placeholder="Short summary of what students will learn in this class..."
+                  value={videoModal.item.description}
+                  onChange={(e) =>
+                    setVideoModal({
+                      ...videoModal,
+                      item: { ...videoModal.item, description: e.target.value },
+                    })
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-white p-2.5 text-sm dark:border-[#24385c] dark:bg-[#16294b] dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold">
+                  Tags / Keywords (comma separated)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. SSC CGL, WBCS, Polity, Marathon"
+                  value={videoModal.tagsText}
+                  onChange={(e) =>
+                    setVideoModal({ ...videoModal, tagsText: e.target.value })
+                  }
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm dark:border-[#24385c] dark:bg-[#16294b] dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold">
+                  Custom Thumbnail URL (Optional https:// override)
+                </label>
+                <input
+                  type="url"
+                  maxLength={1024}
+                  placeholder="Leave blank to auto-fetch YouTube HD thumbnail"
+                  value={videoModal.item.thumbnailUrl || ''}
+                  onChange={(e) =>
+                    setVideoModal({
+                      ...videoModal,
+                      formError: null,
+                      item: { ...videoModal.item, thumbnailUrl: e.target.value },
+                    })
+                  }
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm dark:border-[#24385c] dark:bg-[#16294b] dark:text-white"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-5 pt-1">
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <input
+                    type="checkbox"
+                    checked={videoModal.item.featured}
+                    onChange={(e) =>
+                      setVideoModal({
+                        ...videoModal,
+                        item: { ...videoModal.item, featured: e.target.checked },
+                      })
+                    }
+                    className="h-4 w-4 accent-[#102544]"
+                  />
+                  <span>Featured Video</span>
+                </label>
+
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <input
+                    type="checkbox"
+                    checked={videoModal.item.published}
+                    onChange={(e) =>
+                      setVideoModal({
+                        ...videoModal,
+                        item: { ...videoModal.item, published: e.target.checked },
+                      })
+                    }
+                    className="h-4 w-4 accent-[#102544]"
+                  />
+                  <span>
+                    {videoModal.item.published ? 'Published (Visible to students)' : 'Draft (Hidden)'}
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            {/* Right Automatic Live Preview Column */}
+            <div className="flex flex-col justify-between space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 lg:col-span-5 dark:border-[#24385c] dark:bg-[#0b1730]">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#102544] dark:text-[#facc15]">
+                    Automatic YouTube Preview
+                  </span>
+                  {parsedVideoPreview?.valid && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 font-mono-num text-[11px] font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      <Check className="h-3 w-3" />
+                      {parsedVideoPreview.isShort ? 'Short (9:16)' : '16:9 HD'}
+                    </span>
+                  )}
+                </div>
+
+                {parsedVideoPreview?.valid ? (
+                  <>
+                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-[#102544] dark:border-[#24385c]">
+                      {videoModal.showLivePreview ? (
+                        <div className="aspect-video w-full bg-black">
+                          <iframe
+                            src={`${parsedVideoPreview.embedUrl}?rel=0`}
+                            title="YouTube video preview"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                            className="h-full w-full border-0"
+                          />
+                        </div>
+                      ) : (
+                        <div className="relative aspect-video w-full">
+                          <YouTubeThumbnail
+                            videoId={parsedVideoPreview.videoId}
+                            customThumbnailUrl={videoModal.item.thumbnailUrl}
+                            title={videoModal.item.title || 'YouTube preview'}
+                            isShort={parsedVideoPreview.isShort}
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setVideoModal({ ...videoModal, showLivePreview: true })
+                            }
+                            className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/30 text-white transition-colors hover:bg-black/45"
+                          >
+                            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#facc15] text-[#102544] shadow-md">
+                              <Play className="ml-0.5 h-5 w-5 fill-current" />
+                            </span>
+                            <span className="rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-semibold">
+                              Test Embedded Player
+                            </span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5 rounded-lg border border-slate-200 bg-white p-2.5 text-xs dark:border-[#24385c] dark:bg-[#122443]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-500 dark:text-[#9fb0c8]">Video ID</span>
+                        <code className="font-mono-num font-bold text-slate-900 dark:text-white">
+                          {parsedVideoPreview.videoId}
+                        </code>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-500 dark:text-[#9fb0c8]">Format</span>
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">
+                          {parsedVideoPreview.isShort ? 'YouTube Short' : 'Standard YouTube Video'}
+                        </span>
+                      </div>
+                      <div className="truncate text-[11px] text-slate-500 dark:text-[#9fb0c8]">
+                        Embed: {parsedVideoPreview.embedUrl}
+                      </div>
+                    </div>
+
+                    {duplicateVideoMatch && (
+                      <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <div>
+                          <strong>Duplicate Video ID detected:</strong> This YouTube video is already saved as{' '}
+                          <span className="font-semibold">"{duplicateVideoMatch.title}"</span>.
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="flex aspect-video flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-4 text-center dark:border-[#24385c] dark:bg-[#122443]">
+                    <Film className="mb-2 h-8 w-8 text-slate-400" />
+                    <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      Paste a YouTube link to preview
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-500 dark:text-[#9fb0c8]">
+                      {videoModal.item.youtubeUrl.trim()
+                        ? parsedVideoPreview?.error
+                        : 'Video ID, thumbnail, and Shorts detection appear automatically.'}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-slate-200 pt-3 dark:border-[#24385c]">
+                <button
+                  type="button"
+                  onClick={() => setVideoModal(null)}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold dark:border-[#24385c] dark:bg-[#122443]"
+                >
+                  {t.common.cancel}
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingBusy}
+                  className="rounded-xl bg-[#102544] px-5 py-2 text-sm font-bold text-white disabled:opacity-60 dark:bg-[#facc15] dark:text-[#102544]"
+                >
+                  {savingBusy ? 'Saving…' : t.common.save}
+                </button>
+              </div>
             </div>
           </form>
         </ModalShell>

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Download, Play } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DemoLabel, EmptyState } from '../components/CommonUI';
@@ -14,11 +14,21 @@ import { exportQuizToPdf } from '../utils/quizPdfExport';
 export const ExamsPage: React.FC = () => {
   const { id } = useParams<{ id?: string }>();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const initialQuery = searchParams.get('q') || '';
   const [query, setQuery] = useState(initialQuery);
   const [groupFilter, setGroupFilter] = useState<'All' | 'All India' | 'State & WB' | 'Computer'>('All');
   const [pdfBusyId, setPdfBusyId] = useState<string | null>(null);
   const { state, t, showToast, toggleSyllabusKey } = useApp();
+
+  const handleBack = (fallbackPath: string) => {
+    const historyIdx = (window.history.state as { idx?: number } | null)?.idx;
+    if (typeof historyIdx === 'number' && historyIdx > 0) {
+      navigate(-1);
+      return;
+    }
+    navigate(fallbackPath);
+  };
 
   const publishedTests = useMemo(
     () => state.tests.filter((tst) => tst.published !== false),
@@ -98,13 +108,22 @@ export const ExamsPage: React.FC = () => {
     );
     return (
       <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8">
-        <Link
-          to="/exams"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-4 py-2 text-sm font-semibold text-[#102544] transition-colors hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#122443] dark:text-white dark:hover:bg-[#16294B]"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>{t.exams.allExams}</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => handleBack('/exams')}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-4 py-2 text-sm font-semibold text-[#102544] transition-colors hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#122443] dark:text-white dark:hover:bg-[#16294B]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Back</span>
+          </button>
+          <Link
+            to="/exams"
+            className="inline-flex min-h-[40px] items-center rounded-xl border border-[#E2E8F0] bg-[#EDF2FA] px-3.5 py-2 text-xs font-bold text-[#102544] transition-colors hover:bg-[#E2E8F0] dark:border-[#24385C] dark:bg-[#16294B] dark:text-[#FACC15] dark:hover:bg-[#1E355E]"
+          >
+            {t.exams.allExams}
+          </Link>
+        </div>
 
         <div className="mt-4 rounded-2xl border border-[#1B3A6B] bg-[#102544] p-6 text-white shadow-sm sm:p-8">
           <span className="text-xs font-bold uppercase tracking-wider text-[#FACC15]">
@@ -335,6 +354,16 @@ export const ExamsPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mb-4 flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => handleBack('/')}
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-4 py-2 text-sm font-semibold text-[#102544] transition-colors hover:bg-[#EDF2FA] dark:border-[#24385C] dark:bg-[#122443] dark:text-white dark:hover:bg-[#16294B]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Back</span>
+        </button>
+      </div>
       <div className="rounded-2xl border border-[#1B3A6B] bg-[#102544] p-6 text-white shadow-sm sm:p-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>

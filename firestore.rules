@@ -24,10 +24,6 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
-    }
-
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
@@ -56,6 +52,10 @@ service cloud.firestore {
 
     function isOptNumber(data, field) {
       return !(field in data) || (data[field] is int || data[field] is float);
+    }
+
+    function isValidHttpsUrl(url, maxLen) {
+      return url is string && url.size() >= 10 && url.size() <= maxLen && url.matches('^https://.*');
     }
 
     function matchesSignedInWho(who) {
@@ -124,7 +124,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'uid', 'savedMaterials', 'completedLessons', 'syllabusChecked',
-          'typingHistory', 'testHistory', 'planner', 'readNotifIds', 'clearedNotifIds', 'updatedAt'
+          'typingHistory', 'testHistory', 'planner', 'readNotifIds', 'clearedNotifIds',
+          'favoriteVideos', 'recentVideos', 'updatedAt'
         ])
         && isValidId(data.uid)
         && data.savedMaterials is list && data.savedMaterials.size() <= 200
@@ -140,6 +141,8 @@ service cloud.firestore {
         && data.planner is map
         && data.readNotifIds is list && data.readNotifIds.size() <= 200
         && data.clearedNotifIds is list && data.clearedNotifIds.size() <= 200
+        && (!('favoriteVideos' in data) || (data.favoriteVideos is list && data.favoriteVideos.size() <= 200 && (data.favoriteVideos.size() == 0 || data.favoriteVideos[0] is string)))
+        && (!('recentVideos' in data) || (data.recentVideos is list && data.recentVideos.size() <= 100 && (data.recentVideos.size() == 0 || data.recentVideos[0] is string)))
         && data.updatedAt is timestamp;
     }
 
@@ -192,7 +195,7 @@ service cloud.firestore {
 
     function isValidMaterial(data) {
       return data.keys().hasAll(['id', 'title', 'subject', 'pages', 'summary', 'published', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'title', 'subject', 'pages', 'summary', 'fileName', 'fileSizeBytes', 'pdfUrl', 'pdfDataUrl', 'published', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'title', 'subject', 'pages', 'summary', 'fileName', 'fileSizeBytes', 'pdfUrl', 'pdfDataUrl', 'pdfChunkCount', 'published', 'updatedAt'])
         && isValidId(data.id)
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 180
         && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 80
@@ -202,7 +205,16 @@ service cloud.firestore {
         && isOptNumber(data, 'fileSizeBytes')
         && isOptString(data, 'pdfUrl', 2048)
         && isOptString(data, 'pdfDataUrl', 920000)
+        && (!('pdfChunkCount' in data) || (data.pdfChunkCount is int && data.pdfChunkCount >= 0 && data.pdfChunkCount <= 20))
         && data.published is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMaterialChunk(data) {
+      return data.keys().hasAll(['index', 'data', 'updatedAt'])
+        && data.keys().hasOnly(['index', 'data', 'updatedAt'])
+        && data.index is int && data.index >= 0 && data.index <= 20
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 600000
         && data.updatedAt is timestamp;
     }
 
@@ -214,6 +226,35 @@ service cloud.firestore {
         && data.description is string && data.description.size() <= 1000
         && data.lessons is list && data.lessons.size() <= 100 && (data.lessons.size() == 0 || data.lessons[0] is string)
         && data.published is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVideo(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'youtubeUrl', 'youtubeVideoId', 'embedUrl',
+          'category', 'description', 'tags', 'featured', 'published',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'youtubeUrl', 'youtubeVideoId', 'embedUrl',
+          'thumbnailUrl', 'isShort', 'category', 'description', 'tags',
+          'duration', 'featured', 'published', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 180
+        && isValidHttpsUrl(data.youtubeUrl, 512)
+        && data.youtubeVideoId is string && data.youtubeVideoId.matches('^[a-zA-Z0-9_\\-]{11}$')
+        && data.embedUrl is string && data.embedUrl.size() <= 120
+        && data.embedUrl == ('https://www.youtube.com/embed/' + data.youtubeVideoId)
+        && (!('thumbnailUrl' in data) || data.thumbnailUrl == '' || isValidHttpsUrl(data.thumbnailUrl, 1024))
+        && (!('isShort' in data) || data.isShort is bool)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.description is string && data.description.size() <= 1500
+        && data.tags is list && data.tags.size() <= 15 && (data.tags.size() == 0 || data.tags[0] is string)
+        && isOptString(data, 'duration', 24)
+        && data.featured is bool
+        && data.published is bool
+        && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
@@ -495,7 +536,8 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'savedMaterials', 'completedLessons', 'syllabusChecked',
-          'typingHistory', 'testHistory', 'planner', 'readNotifIds', 'clearedNotifIds', 'updatedAt'
+          'typingHistory', 'testHistory', 'planner', 'readNotifIds', 'clearedNotifIds',
+          'favoriteVideos', 'recentVideos', 'updatedAt'
         ]);
       allow delete: if isValidId(userId) && isAdmin();
     }
@@ -527,8 +569,18 @@ service cloud.firestore {
       allow create: if isValidId(materialId) && isAdmin() && isValidMaterial(incoming()) && incoming().updatedAt == request.time;
       allow update: if isValidId(materialId) && isAdmin() && isValidMaterial(incoming())
         && incoming().id == existing().id && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'pages', 'summary', 'fileName', 'fileSizeBytes', 'pdfUrl', 'pdfDataUrl', 'published', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'pages', 'summary', 'fileName', 'fileSizeBytes', 'pdfUrl', 'pdfDataUrl', 'pdfChunkCount', 'published', 'updatedAt']);
       allow delete: if isValidId(materialId) && isAdmin();
+
+      match /chunks/{chunkId} {
+        allow get, list: if isValidId(chunkId) && (
+          get(/databases/$(database)/documents/materials/$(materialId)).data.published == true || isAdmin()
+        );
+        allow create, update: if isValidId(chunkId) && isAdmin()
+          && isValidMaterialChunk(incoming())
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(chunkId) && isAdmin();
+      }
     }
 
     match /courses/{courseId} {
@@ -708,6 +760,28 @@ service cloud.firestore {
         && incoming().id == existing().id && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['category', 'front', 'back', 'hint', 'published', 'updatedAt']);
       allow delete: if isValidId(cardId) && isAdmin();
+    }
+
+    // YouTube Educational Videos Library (Published readable publicly, Admin CRUD)
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(videoId) && isAdmin()
+        && isValidVideo(incoming())
+        && incoming().id == videoId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(videoId) && isAdmin()
+        && isValidVideo(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'youtubeUrl', 'youtubeVideoId', 'embedUrl',
+          'thumbnailUrl', 'isShort', 'category', 'description', 'tags',
+          'duration', 'featured', 'published', 'updatedAt'
+        ]);
+      allow delete: if isValidId(videoId) && isAdmin();
     }
   }
 }

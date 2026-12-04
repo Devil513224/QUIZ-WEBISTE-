@@ -37,6 +37,7 @@ import {
 } from './SocialCommunity';
 import { OfflineIndicator, PWAInstallButton } from './PWAInstall';
 import { SeoHead } from './SeoHead';
+import { YouTubePlayBadgeIcon } from './YouTubeMedia';
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
@@ -73,6 +74,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     setDrawerOpen(false);
     setSearchOpen(false);
     setMoreOpen(false);
+    window.scrollTo(0, 0);
   }, [location.pathname, location.search]);
 
   useEffect(() => {
@@ -130,6 +132,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       { to: '/exams', label: t.nav.exams, icon: BookOpen },
       { to: '/tests?type=Mock+Test', label: t.nav.mockTests, icon: ClipboardList },
       { to: '/tests?type=Daily+Quiz', label: t.nav.quizzes, icon: HelpCircle },
+      { to: '/videos', label: t.nav.videos, icon: YouTubePlayBadgeIcon },
       { to: '/materials', label: t.nav.materials, icon: FileText },
     ],
     [t]
@@ -137,7 +140,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
   const moreLinks = useMemo(
     () => [
-      { to: '/courses', label: t.nav.courses, desc: 'Video lessons & structured courses', icon: Video },
+      { to: '/courses', label: t.nav.courses, desc: 'Structured course playlists & checklists', icon: Video },
       { to: '/flashcards', label: 'Flashcards', desc: 'Quick GK & static revision cards', icon: Layers },
       { to: '/typing', label: t.nav.typing, desc: 'SSC & Clerkship WPM speed test', icon: Keyboard },
       { to: '/affairs', label: t.nav.affairs, desc: 'Daily current affairs & capsules', icon: Newspaper },
@@ -155,10 +158,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
   const sheetTools = useMemo(
     () => [
+      { to: '/exams', label: t.nav.exams, icon: BookOpen },
       { to: '/tests?type=Daily+Quiz', label: t.nav.quizzes, icon: HelpCircle },
       ...moreLinks.map((m) => ({ to: m.to, label: m.label, icon: m.icon })),
     ],
-    [t.nav.quizzes, moreLinks]
+    [t.nav.exams, t.nav.quizzes, moreLinks]
   );
 
   const isNavItemActive = (to: string, end?: boolean) => {
@@ -186,6 +190,14 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             e.name.toLowerCase().includes(quickQuery.toLowerCase()) ||
             e.description.toLowerCase().includes(quickQuery.toLowerCase())
         ).map((e) => ({ title: e.name, type: t.nav.exams, to: `/exams/${e.id}` })),
+        ...state.videos
+          .filter(
+            (v) =>
+              v.published &&
+              (v.title.toLowerCase().includes(quickQuery.toLowerCase()) ||
+                v.category.toLowerCase().includes(quickQuery.toLowerCase()))
+          )
+          .map((v) => ({ title: v.title, type: t.nav.videos, to: `/videos?v=${encodeURIComponent(v.id)}` })),
         ...state.materials
           .filter((m) => m.published !== false && m.title.toLowerCase().includes(quickQuery.toLowerCase()))
           .map((m) => ({ title: m.title, type: t.nav.materials, to: '/materials' })),
@@ -449,6 +461,45 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         )}
       </header>
 
+      {/* Target Exam Slide Bar (shown across public pages) */}
+      {!isAdminRoute && (
+        <div className="border-b border-[#E2E8F0] bg-white dark:border-[#24385C] dark:bg-[#122443]">
+          <div className="no-scrollbar mx-auto flex max-w-[1280px] items-center gap-2 overflow-x-auto px-4 py-2 sm:px-6 lg:px-8">
+            <span className="shrink-0 text-xs font-bold text-[#102544] dark:text-[#FACC15]">
+              Target Exam:
+            </span>
+            <Link
+              to="/exams"
+              className={`inline-flex min-h-[38px] shrink-0 items-center whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
+                location.pathname === '/exams'
+                  ? 'bg-[#FACC15] font-bold text-[#102544]'
+                  : location.pathname === '/'
+                    ? 'bg-[#102544] text-white dark:bg-[#FACC15] dark:text-[#102544]'
+                    : 'text-[#64748B] hover:bg-[#EDF2FA] hover:text-[#102544] dark:text-[#9FB0C8] dark:hover:bg-[#16294B] dark:hover:text-white'
+              }`}
+            >
+              All Exams
+            </Link>
+            {EXAM_CATEGORIES.map((ex) => {
+              const isSelectedExam = location.pathname === `/exams/${ex.id}`;
+              return (
+                <Link
+                  key={ex.id}
+                  to={`/exams/${ex.id}`}
+                  className={`inline-flex min-h-[38px] shrink-0 items-center whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-medium transition-colors ${
+                    isSelectedExam
+                      ? 'bg-[#FACC15] font-bold text-[#102544]'
+                      : 'text-[#64748B] hover:bg-[#EDF2FA] hover:text-[#102544] dark:text-[#9FB0C8] dark:hover:bg-[#16294B] dark:hover:text-white'
+                  }`}
+                >
+                  {ex.name}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Main Content */}
       <main className="flex-1 pb-20 lg:pb-0">{children}</main>
 
@@ -489,6 +540,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                   <li><Link to="/tests?type=Mock+Test" className="hover:text-[#FACC15]">{t.nav.mockTests}</Link></li>
                   <li><Link to="/tests?type=Daily+Quiz" className="hover:text-[#FACC15]">{t.nav.quizzes}</Link></li>
                   <li><Link to="/materials" className="hover:text-[#FACC15]">{t.nav.materials}</Link></li>
+                  <li><Link to="/videos" className="hover:text-[#FACC15]">{t.nav.videos}</Link></li>
                   <li><Link to="/courses" className="hover:text-[#FACC15]">{t.nav.courses}</Link></li>
                 </ul>
               </div>
@@ -540,11 +592,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         aria-label="Mobile quick tabs"
         className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-[#E2E8F0] bg-white/95 backdrop-blur-md lg:hidden dark:border-[#24385C] dark:bg-[#0B1730]/95"
       >
-        <div className="grid h-14 grid-cols-5">
+        <div className="grid h-14 grid-cols-6">
           {[
             { to: '/', label: t.nav.home, icon: Home, end: true },
-            { to: '/exams', label: t.nav.exams, icon: BookOpen },
+            { to: '/courses', label: t.nav.courses, icon: Video },
             { to: '/tests?type=Mock+Test', label: 'Tests', icon: ClipboardList },
+            { to: '/videos', label: t.nav.videos, icon: YouTubePlayBadgeIcon },
             { to: '/materials', label: 'Notes', icon: FileText },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -553,7 +606,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <Link
                 key={tab.to}
                 to={tab.to}
-                className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] tracking-tight transition-colors active:scale-[0.95] ${
+                className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] tracking-tight transition-colors active:scale-[0.95] ${
                   active
                     ? 'font-bold text-[#102544] dark:text-[#FACC15]'
                     : 'font-medium text-[#64748B] hover:text-[#102544] dark:text-[#9FB0C8] dark:hover:text-white'
@@ -562,11 +615,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-0 h-0.5 w-7 rounded-b-full bg-[#FACC15]"
+                    className="absolute top-0 h-0.5 w-6 rounded-b-full bg-[#FACC15]"
                   />
                 )}
-                <Icon className="h-[20px] w-[20px] shrink-0" strokeWidth={active ? 2.4 : 1.9} />
-                <span className="max-w-[64px] truncate">{tab.label}</span>
+                <Icon className="h-[19px] w-[19px] shrink-0" strokeWidth={active ? 2.4 : 1.9} />
+                <span className="max-w-[54px] truncate">{tab.label}</span>
               </Link>
             );
           })}
@@ -574,7 +627,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-expanded={drawerOpen}
-            className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] tracking-tight transition-colors active:scale-[0.95] ${
+            className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] tracking-tight transition-colors active:scale-[0.95] ${
               drawerOpen || isMoreActive
                 ? 'font-bold text-[#102544] dark:text-[#FACC15]'
                 : 'font-medium text-[#64748B] hover:text-[#102544] dark:text-[#9FB0C8] dark:hover:text-white'
@@ -583,11 +636,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             {(drawerOpen || isMoreActive) && (
               <span
                 aria-hidden="true"
-                className="absolute top-0 h-0.5 w-7 rounded-b-full bg-[#FACC15]"
+                className="absolute top-0 h-0.5 w-6 rounded-b-full bg-[#FACC15]"
               />
             )}
-            <Menu className="h-[20px] w-[20px] shrink-0" strokeWidth={drawerOpen || isMoreActive ? 2.4 : 1.9} />
-            <span>More</span>
+            <Menu className="h-[19px] w-[19px] shrink-0" strokeWidth={drawerOpen || isMoreActive ? 2.4 : 1.9} />
+            <span className="max-w-[54px] truncate">{t.nav.more}</span>
           </button>
         </div>
       </nav>

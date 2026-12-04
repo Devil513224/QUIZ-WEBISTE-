@@ -15,6 +15,7 @@ import {
   doc,
   getCountFromServer,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
   query,
@@ -40,6 +41,7 @@ import {
   INITIAL_QUESTIONS,
   INITIAL_TESTS,
   INITIAL_TYPING_PASSAGES,
+  INITIAL_VIDEOS,
   type BannerItem,
   type CourseItem,
   type CurrentAffairItem,
@@ -54,15 +56,18 @@ import {
   type StudyMaterialItem,
   type TestDefinition,
   type TypingPassageItem,
+  type VideoItem,
 } from '../data/demoData';
 import {
   OperationType,
   auth,
+  clearCachedMaterialPdf,
   db,
   googleProvider,
   handleFirestoreError,
   isFirebaseConfigured,
 } from '../firebase';
+import { isValidHttpsUrl, parseYouTubeUrl } from '../utils/youtube';
 
 export type UserRole = 'student' | 'admin' | 'super_admin';
 
@@ -143,6 +148,8 @@ export interface DashboardCountsData {
   bannersPublished: number;
   coursesTotal: number;
   coursesPublished: number;
+  videosTotal: number;
+  videosPublished: number;
   affairsTotal: number;
   affairsPublished: number;
   jobsTotal: number;
@@ -182,6 +189,9 @@ export interface PersistedState {
   homepageSections: HomepageSectionItem[];
   materials: StudyMaterialItem[];
   courses: CourseItem[];
+  videos: VideoItem[];
+  favoriteVideos: string[];
+  recentVideos: string[];
   affairs: CurrentAffairItem[];
   jobs: JobUpdateItem[];
   notificationsList: NotificationItem[];
@@ -273,6 +283,9 @@ const getInitialState = (): PersistedState => {
     homepageSections: INITIAL_HOMEPAGE_SECTIONS.map((s, idx) => ({ ...s, order: idx })),
     materials: INITIAL_MATERIALS,
     courses: INITIAL_COURSES,
+    videos: INITIAL_VIDEOS,
+    favoriteVideos: [],
+    recentVideos: [],
     affairs: INITIAL_AFFAIRS,
     jobs: INITIAL_JOBS,
     notificationsList: INITIAL_NOTIFICATIONS.map((n) => ({
@@ -293,6 +306,9 @@ const getInitialState = (): PersistedState => {
       return {
         ...base,
         ...parsed,
+        videos: Array.isArray(parsed.videos) ? parsed.videos : base.videos,
+        favoriteVideos: Array.isArray(parsed.favoriteVideos) ? parsed.favoriteVideos : base.favoriteVideos,
+        recentVideos: Array.isArray(parsed.recentVideos) ? parsed.recentVideos : base.recentVideos,
         planner: { ...base.planner, ...(parsed.planner || {}) },
         notifications: { ...base.notifications, ...(parsed.notifications || {}) },
         profile: { ...base.profile, ...(parsed.profile || {}) },
@@ -357,6 +373,14 @@ interface AppContextValue {
   deleteMaterialDoc: (id: string, displayLabel?: string) => Promise<void>;
   saveCourseDoc: (item: CourseItem, actionHint?: AdminActionHint) => Promise<void>;
   deleteCourseDoc: (id: string, displayLabel?: string) => Promise<void>;
+  saveVideoDoc: (item: VideoItem, actionHint?: AdminActionHint) => Promise<void>;
+  deleteVideoDoc: (id: string, displayLabel?: string) => Promise<void>;
+  videosSynced: boolean;
+  videosLoading: boolean;
+  videosError: string | null;
+  videosRulePending: boolean;
+  toggleFavoriteVideo: (videoId: string) => void;
+  recordVideoWatch: (videoId: string) => void;
   saveAffairDoc: (item: CurrentAffairItem, actionHint?: AdminActionHint) => Promise<void>;
   deleteAffairDoc: (id: string, displayLabel?: string) => Promise<void>;
   saveJobDoc: (item: JobUpdateItem, actionHint?: AdminActionHint) => Promise<void>;
@@ -528,6 +552,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [rawTotalVisits, setRawTotalVisits] = useState<number>(0);
   const [totalVisitsRulePending, setTotalVisitsRulePending] = useState(false);
   const [flashcardsRulePending, setFlashcardsRulePending] = useState(false);
+  const [videosSynced, setVideosSynced] = useState(!isFirebaseConfigured);
+  const [videosLoading, setVideosLoading] = useState(isFirebaseConfigured);
+  const [videosError, setVideosError] = useState<string | null>(null);
+  const [videosRulePending, setVideosRulePending] = useState(false);
   const [testsSynced, setTestsSynced] = useState(false);
   const totalVisitIncrementStartedRef = useRef(false);
   const visitorIdRef = useRef<string>('');
@@ -567,7 +595,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       // Do not bloat localStorage with giant base64 PDF blobs
       const slimMaterials = state.materials.map((m) =>
-        m.pdfDataUrl ? { ...m, pdfDataUrl: undefined } : m
+        m.pdfDataUrl || m.pendingPdfChunks
+          ? { ...m, pdfDataUrl: undefined, pendingPdfChunks: undefined }
+          : m
       );
       localStorage.setItem(
         STORAGE_KEY,
@@ -916,6 +946,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               : prev.syllabusChecked,
             typingHistory: Array.isArray(p.typingHistory) ? p.typingHistory : prev.typingHistory,
             testHistory: Array.isArray(p.testHistory) ? p.testHistory : prev.testHistory,
+            favoriteVideos: Array.isArray(p.favoriteVideos)
+              ? p.favoriteVideos
+              : prev.favoriteVideos,
+            recentVideos: Array.isArray(p.recentVideos)
+              ? p.recentVideos
+              : prev.recentVideos,
             planner: p.planner ? { ...prev.planner, ...p.planner } : prev.planner,
             notifications: {
               readIds: Array.isArray(p.readNotifIds)
@@ -1158,6 +1194,68 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setState((prev) => ({ ...prev, courses: list }));
         },
         (err) => handleFirestoreError(err, OperationType.LIST, 'courses')
+      )
+    );
+
+    // YouTube Videos Library
+    setVideosLoading(true);
+    unsubs.push(
+      onSnapshot(
+        makePublicOrAdminQuery('videos'),
+        (snap) => {
+          setVideosRulePending(false);
+          setVideosError(null);
+          setVideosSynced(true);
+          setVideosLoading(false);
+          const list = snap.docs
+            .map((d) => {
+              const data = d.data() as VideoItem & { createdAt?: unknown; updatedAt?: unknown };
+              const createdInfo = extractTimestampInfo(data.createdAt);
+              const updatedInfo = extractTimestampInfo(data.updatedAt);
+              const parsed = parseYouTubeUrl(String(data.youtubeUrl || ''));
+              const resolvedId =
+                typeof data.youtubeVideoId === 'string' && data.youtubeVideoId
+                  ? data.youtubeVideoId
+                  : parsed.valid
+                    ? parsed.videoId
+                    : '';
+              return {
+                id: String(data.id || d.id),
+                title: String(data.title || ''),
+                youtubeUrl: String(data.youtubeUrl || ''),
+                youtubeVideoId: resolvedId,
+                embedUrl:
+                  typeof data.embedUrl === 'string' && data.embedUrl
+                    ? data.embedUrl
+                    : resolvedId
+                      ? `https://www.youtube.com/embed/${resolvedId}`
+                      : '',
+                thumbnailUrl: data.thumbnailUrl ? String(data.thumbnailUrl) : '',
+                isShort: Boolean(data.isShort ?? (parsed.valid ? parsed.isShort : false)),
+                category: String(data.category || 'General Knowledge'),
+                description: String(data.description || ''),
+                tags: Array.isArray(data.tags) ? data.tags.map((tItem) => String(tItem)) : [],
+                duration: data.duration ? String(data.duration) : '',
+                featured: Boolean(data.featured),
+                published: Boolean(data.published),
+                createdAtMs: createdInfo.ms || updatedInfo.ms || 0,
+                updatedAt: updatedInfo.formatted,
+              } satisfies VideoItem;
+            })
+            .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          setState((prev) => ({ ...prev, videos: list }));
+        },
+        (err) => {
+          setVideosLoading(false);
+          const code = (err as { code?: string })?.code;
+          if (code === 'permission-denied') {
+            setVideosRulePending(true);
+            setVideosError(null);
+            return;
+          }
+          setVideosError(err instanceof Error ? err.message : 'Unable to load videos.');
+          handleFirestoreError(err, OperationType.LIST, 'videos');
+        }
       )
     );
 
@@ -1676,6 +1774,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         planner: nextState.planner,
         readNotifIds: nextState.notifications.readIds.slice(0, 200),
         clearedNotifIds: nextState.notifications.clearedIds.slice(0, 200),
+        favoriteVideos: (nextState.favoriteVideos || []).slice(0, 200),
+        recentVideos: (nextState.recentVideos || []).slice(0, 100),
         updatedAt: serverTimestamp(),
       });
     } catch {
@@ -1774,6 +1874,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...prev,
       masteredFlashcards: [],
     }));
+  };
+
+  const toggleFavoriteVideo = (videoId: string) => {
+    setState((prev) => {
+      const current = prev.favoriteVideos || [];
+      const exists = current.includes(videoId);
+      const next: PersistedState = {
+        ...prev,
+        favoriteVideos: exists
+          ? current.filter((item) => item !== videoId)
+          : [videoId, ...current].slice(0, 200),
+      };
+      void persistProgressToFirestore(next);
+      return next;
+    });
+  };
+
+  const recordVideoWatch = (videoId: string) => {
+    setState((prev) => {
+      const current = prev.recentVideos || [];
+      const deduped = [videoId, ...current.filter((item) => item !== videoId)].slice(0, 50);
+      const next: PersistedState = {
+        ...prev,
+        recentVideos: deduped,
+      };
+      void persistProgressToFirestore(next);
+      return next;
+    });
   };
 
   const toggleLesson = (lessonKey: string) => {
@@ -2293,6 +2421,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const path = `materials/${id}`;
     const exists = state.materials.some((m) => m.id === id);
     try {
+      const pendingChunks = Array.isArray(item.pendingPdfChunks) ? item.pendingPdfChunks : undefined;
+      const existingChunksSnap = await getDocs(collection(db, 'materials', id, 'chunks'));
+
+      if (pendingChunks && pendingChunks.length > 0) {
+        await Promise.all(
+          pendingChunks.map((chunkData, idx) =>
+            setDoc(doc(db, 'materials', id, 'chunks', String(idx)), {
+              index: idx,
+              data: chunkData,
+              updatedAt: serverTimestamp(),
+            })
+          )
+        );
+        const staleDocs = existingChunksSnap.docs.filter((d) => {
+          const idx = Number.parseInt(d.id, 10);
+          return !Number.isFinite(idx) || idx < 0 || idx >= pendingChunks.length;
+        });
+        if (staleDocs.length > 0) {
+          await Promise.all(staleDocs.map((d) => deleteDoc(d.ref)));
+        }
+      } else if (!item.pdfChunkCount || item.pdfChunkCount <= 0) {
+        if (!existingChunksSnap.empty) {
+          await Promise.all(existingChunksSnap.docs.map((d) => deleteDoc(d.ref)));
+        }
+      }
+
       const payload: Record<string, unknown> = {
         id,
         title: item.title.slice(0, 180),
@@ -2305,8 +2459,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (item.fileName) payload.fileName = item.fileName.slice(0, 200);
       if (typeof item.fileSizeBytes === 'number') payload.fileSizeBytes = item.fileSizeBytes;
       if (item.pdfUrl) payload.pdfUrl = item.pdfUrl.slice(0, 2048);
-      if (item.pdfDataUrl) payload.pdfDataUrl = item.pdfDataUrl.slice(0, 920000);
+      if (pendingChunks && pendingChunks.length > 0) {
+        payload.pdfChunkCount = pendingChunks.length;
+      } else if (item.pdfDataUrl) {
+        payload.pdfDataUrl = item.pdfDataUrl.slice(0, 920000);
+      } else if (typeof item.pdfChunkCount === 'number' && item.pdfChunkCount > 0) {
+        payload.pdfChunkCount = item.pdfChunkCount;
+      }
+
       await setDoc(doc(db, 'materials', id), payload);
+      clearCachedMaterialPdf(id);
       await logAdminActivity(describeAdminAction(actionHint, exists, 'study material', item.title));
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, path);
@@ -2320,7 +2482,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const snap = await getDoc(docRef);
       if (!snap.exists()) return;
       const readable = (displayLabel || String(snap.data().title || 'Study Material')).slice(0, 80);
+      const chunksSnap = await getDocs(collection(db, 'materials', id, 'chunks'));
+      if (!chunksSnap.empty) {
+        await Promise.all(chunksSnap.docs.map((d) => deleteDoc(d.ref)));
+      }
       await deleteDoc(docRef);
+      clearCachedMaterialPdf(id);
       setState((prev) => ({
         ...prev,
         materials: prev.materials.filter((m) => m.id !== id),
@@ -2364,6 +2531,125 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }));
       await logAdminActivity(`Deleted course: ${readable}`);
     } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, path);
+    }
+  };
+
+  const saveVideoDoc = async (item: VideoItem, actionHint?: AdminActionHint) => {
+    const id = cleanId(item.id, 'vid');
+    const path = `videos/${id}`;
+    const parsed = parseYouTubeUrl(item.youtubeUrl);
+    if (!parsed.valid) {
+      throw new Error(parsed.error);
+    }
+    const cleanTitle = item.title.trim().slice(0, 180);
+    if (cleanTitle.length < 2) {
+      throw new Error('Video title must be at least 2 characters.');
+    }
+    const customThumb = (item.thumbnailUrl || '').trim();
+    if (customThumb && !isValidHttpsUrl(customThumb)) {
+      throw new Error('Custom thumbnail URL must start with https://');
+    }
+
+    const cleanTags = (item.tags || [])
+      .map((tag) => tag.trim().slice(0, 32))
+      .filter(Boolean)
+      .slice(0, 15);
+    const exists = state.videos.some((v) => v.id === id);
+
+    if (!isFirebaseConfigured || !db) {
+      const nowMs = Date.now();
+      const localItem: VideoItem = {
+        id,
+        title: cleanTitle,
+        youtubeUrl: parsed.normalizedUrl,
+        youtubeVideoId: parsed.videoId,
+        embedUrl: parsed.embedUrl,
+        thumbnailUrl: customThumb ? customThumb.slice(0, 1024) : '',
+        isShort: parsed.isShort,
+        category: (item.category || 'General Knowledge').trim().slice(0, 80),
+        description: (item.description || '').trim().slice(0, 1500),
+        tags: cleanTags,
+        duration: (item.duration || '').trim().slice(0, 24),
+        featured: Boolean(item.featured),
+        published: Boolean(item.published),
+        createdAtMs: item.createdAtMs || nowMs,
+        updatedAt: extractTimestampInfo(nowMs).formatted,
+      };
+      setState((prev) => ({
+        ...prev,
+        videos: exists
+          ? prev.videos.map((v) => (v.id === id ? localItem : v))
+          : [localItem, ...prev.videos],
+      }));
+      return;
+    }
+
+    try {
+      const docRef = doc(db, 'videos', id);
+      const existingSnap = await getDoc(docRef);
+      const createdAtVal =
+        existingSnap.exists() && existingSnap.data().createdAt
+          ? existingSnap.data().createdAt
+          : serverTimestamp();
+
+      await setDoc(docRef, {
+        id,
+        title: cleanTitle,
+        youtubeUrl: parsed.normalizedUrl.slice(0, 512),
+        youtubeVideoId: parsed.videoId,
+        embedUrl: parsed.embedUrl,
+        thumbnailUrl: customThumb ? customThumb.slice(0, 1024) : '',
+        isShort: parsed.isShort,
+        category: (item.category || 'General Knowledge').trim().slice(0, 80),
+        description: (item.description || '').trim().slice(0, 1500),
+        tags: cleanTags,
+        duration: (item.duration || '').trim().slice(0, 24),
+        featured: Boolean(item.featured),
+        published: Boolean(item.published),
+        createdAt: createdAtVal,
+        updatedAt: serverTimestamp(),
+      });
+      setVideosRulePending(false);
+      await logAdminActivity(describeAdminAction(actionHint, exists, 'video', cleanTitle));
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      if (code === 'permission-denied') {
+        setVideosRulePending(true);
+        showToast('Publish the updated Firestore rules in Firebase Console to save videos.');
+        return;
+      }
+      handleFirestoreError(err, OperationType.WRITE, path);
+    }
+  };
+
+  const deleteVideoDoc = async (id: string, displayLabel?: string) => {
+    const path = `videos/${id}`;
+    if (!isFirebaseConfigured || !db) {
+      setState((prev) => ({
+        ...prev,
+        videos: prev.videos.filter((v) => v.id !== id),
+      }));
+      return;
+    }
+    const docRef = doc(db, 'videos', id);
+    try {
+      const snap = await getDoc(docRef);
+      if (!snap.exists()) return;
+      const readable = (displayLabel || String(snap.data().title || 'Video')).slice(0, 80);
+      await deleteDoc(docRef);
+      setState((prev) => ({
+        ...prev,
+        videos: prev.videos.filter((v) => v.id !== id),
+      }));
+      await logAdminActivity(`Deleted video: ${readable}`);
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      if (code === 'permission-denied') {
+        setVideosRulePending(true);
+        showToast('Publish the updated Firestore rules in Firebase Console to delete videos.');
+        return;
+      }
       handleFirestoreError(err, OperationType.DELETE, path);
     }
   };
@@ -2821,6 +3107,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const questionsPublished = state.questions.filter((x) => x.published).length;
       const materialsPublished = state.materials.filter((x) => x.published).length;
       const coursesPublished = state.courses.filter((x) => x.published).length;
+      const videosPublished = state.videos.filter((x) => x.published).length;
       const affairsPublished = state.affairs.filter((x) => x.published).length;
       const jobsPublished = state.jobs.filter((x) => x.published).length;
       const typingPublished = state.typingPassages.filter((x) => x.published).length;
@@ -2849,6 +3136,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         bannersPublished,
         coursesTotal: state.courses.length,
         coursesPublished,
+        videosTotal: state.videos.length,
+        videosPublished,
         affairsTotal: state.affairs.length,
         affairsPublished,
         jobsTotal: state.jobs.length,
@@ -2863,6 +3152,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           makeStat('tests', 'Tests', state.tests.length, testsPublished),
           makeStat('materials', 'PDFs', state.materials.length, materialsPublished),
           makeStat('courses', 'Courses', state.courses.length, coursesPublished),
+          makeStat('videos', 'Videos', state.videos.length, videosPublished),
           makeStat('affairs', 'Affairs', state.affairs.length, affairsPublished),
           makeStat('jobs', 'Jobs', state.jobs.length, jobsPublished),
           makeStat('typingPassages', 'Typing', state.typingPassages.length, typingPublished),
@@ -2895,6 +3185,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         testsRes,
         materialsRes,
         coursesRes,
+        videosRes,
         affairsRes,
         jobsRes,
         typingRes,
@@ -2907,6 +3198,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         countPair('tests'),
         countPair('materials'),
         countPair('courses'),
+        countPair('videos').catch(() => ({
+          total: state.videos.length,
+          published: state.videos.filter((v) => v.published).length,
+        })),
         countPair('affairs'),
         countPair('jobs'),
         countPair('typingPassages'),
@@ -2941,6 +3236,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         bannersPublished: bannersRes.published,
         coursesTotal: coursesRes.total,
         coursesPublished: coursesRes.published,
+        videosTotal: videosRes.total,
+        videosPublished: videosRes.published,
         affairsTotal: affairsRes.total,
         affairsPublished: affairsRes.published,
         jobsTotal: jobsRes.total,
@@ -2955,6 +3252,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           makeStat('tests', 'Tests', testsRes),
           makeStat('materials', 'PDFs', materialsRes),
           makeStat('courses', 'Courses', coursesRes),
+          makeStat('videos', 'Videos', videosRes),
           makeStat('affairs', 'Affairs', affairsRes),
           makeStat('jobs', 'Jobs', jobsRes),
           makeStat('typingPassages', 'Typing', typingRes),
@@ -3022,6 +3320,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteMaterialDoc,
         saveCourseDoc,
         deleteCourseDoc,
+        saveVideoDoc,
+        deleteVideoDoc,
+        videosSynced,
+        videosLoading,
+        videosError,
+        videosRulePending,
+        toggleFavoriteVideo,
+        recordVideoWatch,
         saveAffairDoc,
         deleteAffairDoc,
         saveJobDoc,

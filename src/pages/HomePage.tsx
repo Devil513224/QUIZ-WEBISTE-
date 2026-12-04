@@ -137,40 +137,6 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="pb-14">
-      {/* Target Exam Focus Ribbon */}
-      <div className="border-b border-[#E2E8F0] bg-white dark:border-[#24385C] dark:bg-[#122443]">
-        <div className="no-scrollbar mx-auto flex max-w-[1280px] items-center gap-2 overflow-x-auto px-4 py-2 sm:px-6 lg:px-8">
-          <span className="shrink-0 text-xs font-bold text-[#102544] dark:text-[#FACC15]">
-            Target Exam:
-          </span>
-          <button
-            type="button"
-            onClick={() => setTargetExamId('all')}
-            className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
-              targetExamId === 'all'
-                ? 'bg-[#102544] text-white dark:bg-[#FACC15] dark:text-[#102544]'
-                : 'text-[#64748B] hover:bg-[#EDF2FA] hover:text-[#102544] dark:text-[#9FB0C8] dark:hover:bg-[#16294B] dark:hover:text-white'
-            }`}
-          >
-            All Exams
-          </button>
-          {EXAM_CATEGORIES.map((ex) => (
-            <button
-              key={ex.id}
-              type="button"
-              onClick={() => setTargetExamId(ex.id)}
-              className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-medium transition-colors ${
-                targetExamId === ex.id
-                  ? 'bg-[#FACC15] font-bold text-[#102544]'
-                  : 'text-[#64748B] hover:bg-[#EDF2FA] hover:text-[#102544] dark:text-[#9FB0C8] dark:hover:bg-[#16294B] dark:hover:text-white'
-              }`}
-            >
-              {ex.name}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {/* Section 1: Authoritative Navy Hero + Interactive Mock Preview */}
       {isSectionVisible('hero') && (
         <section className="border-b border-[#1B3A6B] bg-[#102544] text-white">
