@@ -195,7 +195,11 @@ service cloud.firestore {
 
     function isValidMaterial(data) {
       return data.keys().hasAll(['id', 'title', 'subject', 'pages', 'summary', 'published', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'title', 'subject', 'pages', 'summary', 'fileName', 'fileSizeBytes', 'pdfUrl', 'pdfDataUrl', 'pdfChunkCount', 'published', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'title', 'subject', 'pages', 'summary',
+          'fileName', 'fileSizeBytes', 'pdfUrl', 'pdfDataUrl', 'pdfChunkCount',
+          'viewCount', 'downloadCount', 'published', 'updatedAt'
+        ])
         && isValidId(data.id)
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 180
         && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 80
@@ -206,6 +210,8 @@ service cloud.firestore {
         && isOptString(data, 'pdfUrl', 2048)
         && isOptString(data, 'pdfDataUrl', 920000)
         && (!('pdfChunkCount' in data) || (data.pdfChunkCount is int && data.pdfChunkCount >= 0 && data.pdfChunkCount <= 20))
+        && (!('viewCount' in data) || (data.viewCount is int && data.viewCount >= 0 && data.viewCount <= 1000000000))
+        && (!('downloadCount' in data) || (data.downloadCount is int && data.downloadCount >= 0 && data.downloadCount <= 1000000000))
         && data.published is bool
         && data.updatedAt is timestamp;
     }
@@ -624,9 +630,24 @@ service cloud.firestore {
       allow get: if isValidId(materialId) && (existing().published == true || isAdmin());
       allow list: if existing().published == true || isAdmin();
       allow create: if isValidId(materialId) && isAdmin() && isValidMaterial(incoming()) && incoming().updatedAt == request.time;
-      allow update: if isValidId(materialId) && isAdmin() && isValidMaterial(incoming())
-        && incoming().id == existing().id && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'pages', 'summary', 'fileName', 'fileSizeBytes', 'pdfUrl', 'pdfDataUrl', 'pdfChunkCount', 'published', 'updatedAt']);
+      allow update: if isValidId(materialId) && isValidMaterial(incoming())
+        && incoming().id == existing().id
+        && (
+          (isAdmin() && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'subject', 'pages', 'summary', 'fileName', 'fileSizeBytes',
+              'pdfUrl', 'pdfDataUrl', 'pdfChunkCount', 'viewCount', 'downloadCount',
+              'published', 'updatedAt'
+            ])) ||
+          (existing().published == true && incoming().updatedAt == existing().updatedAt && (
+            (incoming().diff(existing()).affectedKeys().hasOnly(['viewCount'])
+              && incoming().viewCount is int
+              && incoming().viewCount == (('viewCount' in existing() && existing().viewCount is int) ? existing().viewCount + 1 : 1)) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['downloadCount'])
+              && incoming().downloadCount is int
+              && incoming().downloadCount == (('downloadCount' in existing() && existing().downloadCount is int) ? existing().downloadCount + 1 : 1))
+          ))
+        );
       allow delete: if isValidId(materialId) && isAdmin();
 
       match /chunks/{chunkId} {
@@ -853,7 +874,7 @@ service cloud.firestore {
     // Live 1v1 & Group Quiz Battle Rooms (Signed-in multiplayer sync)
     match /quizBattles/{roomId} {
       allow get: if isValidId(roomId) && isSignedIn();
-      allow list: if isSignedIn() && (existing().hostUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && existing().hostUid == request.auth.uid;
       allow create: if isValidId(roomId)
         && isSignedIn()
         && isValidQuizBattle(incoming())

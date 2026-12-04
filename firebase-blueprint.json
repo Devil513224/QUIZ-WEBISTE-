@@ -148,6 +148,8 @@
         "pdfUrl": { "type": "string", "maxLength": 2048 },
         "pdfDataUrl": { "type": "string", "maxLength": 920000 },
         "pdfChunkCount": { "type": "number" },
+        "viewCount": { "type": "number" },
+        "downloadCount": { "type": "number" },
         "published": { "type": "boolean" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

@@ -140,6 +140,7 @@ export const BattlePage: React.FC = () => {
   const [lobbyError, setLobbyError] = useState<string | null>(null);
   const [recentHostedRooms, setRecentHostedRooms] = useState<BattleRoomDoc[]>([]);
   const [rulesPending, setRulesPending] = useState(false);
+  const [rulesRetryTick, setRulesRetryTick] = useState(0);
 
   // Active room state
   const [room, setRoom] = useState<BattleRoomDoc | null>(null);
@@ -213,7 +214,15 @@ export const BattlePage: React.FC = () => {
       }
     );
     return () => unsub();
-  }, [activeRoomCode, authReady, firebaseUser]);
+  }, [activeRoomCode, authReady, firebaseUser, rulesRetryTick]);
+
+  // Automatically re-check Firestore rules when returning to this tab
+  useEffect(() => {
+    if (!rulesPending) return;
+    const handleFocus = () => setRulesRetryTick((n) => n + 1);
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [rulesPending]);
 
   // Subscribe to Active Battle Room & Players subcollection
   useEffect(() => {
@@ -819,14 +828,24 @@ export const BattlePage: React.FC = () => {
         </div>
 
         {rulesPending && (
-          <div className="mt-5 flex items-start gap-3 rounded-2xl border border-[#FACC15]/60 bg-[#FEF9C3]/80 p-4 text-sm text-[#102544] dark:border-[#FACC15]/40 dark:bg-[#16294B] dark:text-[#FACC15]">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
-            <div>
-              <div className="font-bold">Firestore Rules Publish Pending</div>
-              <p className="mt-0.5 text-xs leading-relaxed opacity-90">
-                Publish the updated <code>firestore.rules</code> in Firebase Console to enable live multiplayer <code>quizBattles</code> room creation and joining.
-              </p>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FACC15]/60 bg-[#FEF9C3]/80 p-4 text-sm text-[#102544] dark:border-[#FACC15]/40 dark:bg-[#16294B] dark:text-[#FACC15]">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+              <div>
+                <div className="font-bold">Firestore Rules Publish Pending</div>
+                <p className="mt-0.5 text-xs leading-relaxed opacity-90">
+                  Publish the updated <code>firestore.rules</code> in Firebase Console to enable live multiplayer <code>quizBattles</code> room creation and joining.
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setRulesRetryTick((n) => n + 1)}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-[#102544] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#1B3A6B] dark:bg-[#FACC15] dark:text-[#102544]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Retry</span>
+            </button>
           </div>
         )}
 

@@ -11,7 +11,7 @@ const hasAttachedPdf = (mat: StudyMaterialItem): boolean =>
   Boolean(mat.pdfUrl || mat.pdfDataUrl || (mat.pdfChunkCount && mat.pdfChunkCount > 0));
 
 export const MaterialsPage: React.FC = () => {
-  const { state, t, toggleSaveMaterial, showToast } = useApp();
+  const { state, t, toggleSaveMaterial, trackMaterialEngagement, showToast } = useApp();
   const [query, setQuery] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('All');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -52,6 +52,7 @@ export const MaterialsPage: React.FC = () => {
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);
+          void trackMaterialEngagement(mat.id, 'download');
           showToast(`Downloading ${mat.fileName || mat.title}…`);
           return;
         }
@@ -73,6 +74,7 @@ export const MaterialsPage: React.FC = () => {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    void trackMaterialEngagement(mat.id, 'download');
     showToast(t.hub.downloadToast.replace('{title}', mat.title));
   };
 
@@ -85,6 +87,7 @@ export const MaterialsPage: React.FC = () => {
         return;
       }
       setPreviewPdf({ title: mat.title, src: pdfSrc });
+      void trackMaterialEngagement(mat.id, 'view');
     } catch {
       showToast('Could not open PDF preview right now.');
     } finally {
@@ -169,6 +172,23 @@ export const MaterialsPage: React.FC = () => {
                       <p className="mt-1 text-xs font-semibold text-[#64748B] dark:text-[#9FB0C8]">
                         {mat.subject} · <span className="font-mono-num">{mat.pages}</span> {t.common.pages}
                       </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-semibold text-[#64748B] dark:text-[#9FB0C8]">
+                        <span className="inline-flex items-center gap-1" title="Total views">
+                          <Eye className="h-3.5 w-3.5 text-[#102544] dark:text-[#FACC15]" />
+                          <span className="font-mono-num text-[#102544] dark:text-white">
+                            {(mat.viewCount || 0).toLocaleString()}
+                          </span>
+                          <span>views</span>
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="inline-flex items-center gap-1" title="Total downloads">
+                          <Download className="h-3.5 w-3.5 text-[#16A36A]" />
+                          <span className="font-mono-num text-[#102544] dark:text-white">
+                            {(mat.downloadCount || 0).toLocaleString()}
+                          </span>
+                          <span>downloads</span>
+                        </span>
+                      </div>
                       <p className="mt-2.5 text-sm leading-relaxed text-[#64748B] dark:text-[#CBD5E1]">
                         {mat.summary}
                       </p>

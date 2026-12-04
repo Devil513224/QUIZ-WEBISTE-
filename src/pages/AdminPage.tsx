@@ -2794,6 +2794,7 @@ export const AdminPage: React.FC = () => {
                           <th className="px-4 py-3">Title</th>
                           <th className="px-4 py-3">Subject</th>
                           <th className="px-4 py-3">PDF File</th>
+                          <th className="px-4 py-3">Views / Downloads</th>
                           <th className="px-4 py-3">Last updated</th>
                           <th className="px-4 py-3">{t.common.status}</th>
                           <th className="px-4 py-3 text-right">{t.common.actions}</th>
@@ -2823,6 +2824,9 @@ export const AdminPage: React.FC = () => {
                               ) : (
                                 <span className="text-slate-400">Summary only</span>
                               )}
+                            </td>
+                            <td className="px-4 py-3 font-mono-num text-xs text-slate-700 dark:text-[#CBD5E1]">
+                              {(m.viewCount || 0).toLocaleString()} views · {(m.downloadCount || 0).toLocaleString()} dl
                             </td>
                             <td className="px-4 py-3 font-mono-num text-xs text-slate-500 dark:text-[#9fb0c8]">
                               {m.updatedAt || '—'}

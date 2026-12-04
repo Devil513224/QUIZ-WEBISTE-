@@ -102,6 +102,8 @@ export interface StudyMaterialItem {
   pdfDataUrl?: string;
   pdfChunkCount?: number;
   pendingPdfChunks?: string[];
+  viewCount?: number;
+  downloadCount?: number;
   published: boolean;
   updatedAt?: string;
 }

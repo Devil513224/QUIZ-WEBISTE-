@@ -8,6 +8,8 @@ import {
   ChevronDown,
   Clock,
   Cpu,
+  Download,
+  Eye,
   FileText,
   Flame,
   HelpCircle,
@@ -775,6 +777,23 @@ export const HomePage: React.FC = () => {
                   <p className="mt-1 line-clamp-2 text-xs text-[#64748B] dark:text-[#9FB0C8]">
                     {mat.summary}
                   </p>
+                  <div className="mt-2.5 flex items-center gap-3 text-[11px] font-semibold text-[#64748B] dark:text-[#9FB0C8]">
+                    <span className="inline-flex items-center gap-1">
+                      <Eye className="h-3.5 w-3.5 text-[#102544] dark:text-[#FACC15]" />
+                      <span className="font-mono-num text-[#102544] dark:text-white">
+                        {(mat.viewCount || 0).toLocaleString()}
+                      </span>
+                      <span>views</span>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Download className="h-3.5 w-3.5 text-[#16A36A]" />
+                      <span className="font-mono-num text-[#102544] dark:text-white">
+                        {(mat.downloadCount || 0).toLocaleString()}
+                      </span>
+                      <span>downloads</span>
+                    </span>
+                  </div>
                 </div>
                 <Link
                   to="/materials"

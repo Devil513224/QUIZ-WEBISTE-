@@ -16,6 +16,7 @@ import {
   getCountFromServer,
   getDoc,
   getDocs,
+  increment,
   limit,
   onSnapshot,
   query,
@@ -371,6 +372,7 @@ interface AppContextValue {
   flashcardsRulePending: boolean;
   saveMaterialDoc: (item: StudyMaterialItem, actionHint?: AdminActionHint) => Promise<void>;
   deleteMaterialDoc: (id: string, displayLabel?: string) => Promise<void>;
+  trackMaterialEngagement: (materialId: string, kind: 'view' | 'download') => Promise<void>;
   saveCourseDoc: (item: CourseItem, actionHint?: AdminActionHint) => Promise<void>;
   deleteCourseDoc: (id: string, displayLabel?: string) => Promise<void>;
   saveVideoDoc: (item: VideoItem, actionHint?: AdminActionHint) => Promise<void>;
@@ -1169,6 +1171,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             const data = d.data() as StudyMaterialItem & { updatedAt?: unknown };
             return {
               ...data,
+              viewCount: typeof data.viewCount === 'number' && data.viewCount >= 0 ? data.viewCount : 0,
+              downloadCount: typeof data.downloadCount === 'number' && data.downloadCount >= 0 ? data.downloadCount : 0,
               updatedAt: extractTimestampInfo(data.updatedAt).formatted,
             };
           });
@@ -2451,12 +2455,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const cleanTitle = item.title.trim().slice(0, 180);
       const cleanSubject = item.subject.trim().slice(0, 80);
+      const existingMaterial = state.materials.find((m) => m.id === id);
+      const viewCount = Math.max(0, Math.round(Number(item.viewCount ?? existingMaterial?.viewCount ?? 0)));
+      const downloadCount = Math.max(0, Math.round(Number(item.downloadCount ?? existingMaterial?.downloadCount ?? 0)));
       const payload: Record<string, unknown> = {
         id,
         title: cleanTitle.length >= 2 ? cleanTitle : 'Study Material',
         subject: cleanSubject.length >= 2 ? cleanSubject : 'General',
         pages: Math.max(1, Math.min(5000, Math.round(Number(item.pages) || 1))),
         summary: (item.summary || '').trim().slice(0, 1200),
+        viewCount,
+        downloadCount,
         published: Boolean(item.published),
         updatedAt: serverTimestamp(),
       };
@@ -2501,6 +2510,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       handleFirestoreError(err, OperationType.DELETE, path);
     }
   };
+
+  const trackMaterialEngagement = useCallback(
+    async (materialId: string, kind: 'view' | 'download') => {
+      const field = kind === 'view' ? 'viewCount' : 'downloadCount';
+      setState((prev) => ({
+        ...prev,
+        materials: prev.materials.map((m) =>
+          m.id === materialId
+            ? { ...m, [field]: (Number(m[field]) || 0) + 1 }
+            : m
+        ),
+      }));
+      if (!isFirebaseConfigured || !db) return;
+      try {
+        await updateDoc(doc(db, 'materials', materialId), {
+          [field]: increment(1),
+        });
+      } catch {
+        // Non-blocking fallback when rules update is pending or item is demo-only
+      }
+    },
+    []
+  );
 
   const saveCourseDoc = async (item: CourseItem, actionHint?: AdminActionHint) => {
     const id = cleanId(item.id, 'crs');
@@ -3322,6 +3354,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         flashcardsRulePending,
         saveMaterialDoc,
         deleteMaterialDoc,
+        trackMaterialEngagement,
         saveCourseDoc,
         deleteCourseDoc,
         saveVideoDoc,
